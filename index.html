@@ -308,6 +308,12 @@ details.why{margin:4px 0;font-size:.84rem}details.why summary{cursor:pointer;col
 .chart .pt{fill:var(--accent)}
 .chart .end{fill:var(--accent);stroke:var(--surface);stroke-width:2}
 .chart text{fill:var(--muted);font-size:11px;font-family:var(--body)}
+.chart .hit{fill:transparent;cursor:pointer}
+.chart .sel{fill:none;stroke:var(--accent);stroke-width:2}
+.ptip{font-size:.86rem;padding:8px 10px;border-radius:9px;background:var(--soft);min-height:2.4em}
+.ptip b{font-variant-numeric:tabular-nums}
+.cbtns{display:flex;flex-direction:column;gap:6px;align-self:flex-start}
+.cbtns .edit{align-self:stretch}
 .sub{font-size:.8rem;color:var(--muted)}
 .foot{font-size:.78rem;color:var(--muted);text-align:center}
 @media (prefers-reduced-motion: reduce){*{transition:none!important}}
@@ -339,15 +345,13 @@ details.why{margin:4px 0;font-size:.84rem}details.why summary{cursor:pointer;col
   <section id="view-plan" style="display:none;flex-direction:column;gap:12px"></section>
   <section id="view-build" style="display:none;flex-direction:column;gap:12px"></section>
   <section id="view-hist-wrap" style="display:none;flex-direction:column;gap:12px">
-    <div class="panel" id="goalPanel"></div>
-    <div class="panel" id="volPanel"></div>
     <div class="panel" id="progPanel">
       <h3>Progress</h3>
       <label class="sub" for="progSel">Exercise <select id="progSel"></select></label>
-      <div class="stats" id="progStats"></div>
-      <div class="chart" id="progChart"></div>
-      <p class="sub" id="progNote"></p>
+      <div class="pbox" id="progBox"></div>
     </div>
+    <div class="panel" id="goalPanel"></div>
+    <div class="panel" id="volPanel"></div>
     <div class="panel">
       <h3>Backup</h3>
       <p class="sub" id="bkStatus">Your logs live on this phone.</p>
@@ -409,6 +413,13 @@ details.why{margin:4px 0;font-size:.84rem}details.why summary{cursor:pointer;col
       <button type="button" id="edCancel">Cancel</button>
       <button type="submit" class="primary">Save</button>
     </div>
+  </form>
+</div>
+<div class="sheet" id="progSheet">
+  <form id="psForm" novalidate>
+    <h3 id="psTitle">Progress</h3>
+    <div class="pbox" id="psBox"></div>
+    <div class="btns"><button type="button" class="primary" id="psClose">Done</button></div>
   </form>
 </div>
 <div class="sheet" id="setup">
@@ -3034,7 +3045,7 @@ details.why{margin:4px 0;font-size:.84rem}details.why summary{cursor:pointer;col
           <div class="ctitle"><span class="nm">${esc(ex.name)}${tagTxt ? '<span class="new">' + esc(tagTxt) + '</span>' : ""}</span>
           ${ex.purpose ? `<span class="purpose">– ${esc(ex.purpose)}</span>` : ""}
           <span class="rx">${repTxt} · ${restTxt} · <a class="demo" href="${ytLink(ex.name + " proper form")}" target="_blank" rel="noopener">form video</a></span></div>
-          <button class="edit" aria-label="Edit or swap ${esc(ex.name)}">Edit</button></div>
+          <div class="cbtns"><button class="edit" aria-label="Edit or swap ${esc(ex.name)}">Edit</button>${hasProgress(ex.id) ? `<button class="edit pg" aria-label="Progress chart for ${esc(ex.name)}">Chart</button>` : ""}</div></div>
         ${ex.note ? `<div class="note">${ex.llp ? "<b>LLP</b> · " : ""}${esc(ex.note)}</div>` : ""}
         <details class="why"><summary>Why this?</summary>${whyHTML(rationale(ex, list, ei, muscleSets(program.days.flatMap(x => x.exercises))))}</details>
         <div class="hint ${sg.kind}">${sg.text}</div>
@@ -3044,6 +3055,7 @@ details.why{margin:4px 0;font-size:.84rem}details.why summary{cursor:pointer;col
         ${lastLine(ex) ? `<div class="last">${esc(lastLine(ex))}</div>` : ""}
         <div class="sets"></div>`;
       wireNotes(card);
+      { const pg = card.querySelector(".pg"); if (pg) pg.onclick = () => openProgress(ex); }
       card.querySelector(".edit").onclick = () => openEditor("edit", { ex, slot: item.slot, swapped: item.swapped, extraIndex: item.extra ? cur.extra.indexOf(ex) : null, ss: linkedNext, nextName: list[ei+1] ? list[ei+1].ex.name : null, nextSets: list[ei+1] ? list[ei+1].ex.reps.length : null });
       const sets = card.querySelector(".sets");
       let n = 0;
@@ -3375,6 +3387,84 @@ details.why{margin:4px 0;font-size:.84rem}details.why summary{cursor:pointer;col
         return { date: s.date, v: Math.round(best), top };
       }).filter(Boolean).sort((a,b) => a.date.localeCompare(b.date));
   }
+  // Per-session points for one exercise. metric: "e1" est. max, "top" heaviest set, "vol" total volume (weight x reps over working sets)
+  function progressPoints(id, metric, bw){
+    return sessions.filter(s => s.sets && Array.isArray(s.sets[id])).map(s => {
+      const sets = s.sets[id].filter(x => x && x.done && !x.drop);
+      if (!sets.length) return null;
+      const rows = sets.map(x => ({ w: num(x.w) ?? 0, r: num(x.r) ?? 0 }));
+      const txt = rows.map(x => bw && x.w === 0 ? `${x.r}` : `${x.w}×${x.r}`).join(", ");
+      let v;
+      if (metric === "vol") v = bw ? rows.reduce((a,x) => a + x.r, 0) : rows.reduce((a,x) => a + Math.max(0,x.w) * x.r, 0);
+      else if (metric === "top") v = bw ? Math.max(...rows.map(x => x.r)) : Math.max(...rows.map(x => x.w));
+      else v = Math.max(...rows.map(x => x.w > 0 ? e1(x.w, x.r) : x.r));
+      return { date: s.date, v: Math.round(v), sets: txt };
+    }).filter(Boolean).sort((a,b) => a.date.localeCompare(b.date));
+  }
+  function hasProgress(id){ return sessions.some(s => s.date !== date && s.sets && (s.sets[id] || []).some(x => x && x.done && !x.drop)); }
+  const P_METRICS = { e1:["Est. max","lb est. max"], top:["Heaviest","lb heaviest set"], vol:["Volume","lb total volume"] };
+  const P_RANGES = { "3m":["3 mo",91], "6m":["6 mo",182], "1y":["1 yr",365], all:["All",0] };
+  function drawProgress(box, id, ex){
+    ex = ex || {};
+    const metric = P_METRICS[settings.progMetric] ? settings.progMetric : "e1";
+    const range = P_RANGES[settings.progRange] ? settings.progRange : "all";
+    let pts = progressPoints(id, metric, false);
+    const bw = !!ex.bw && !pts.some(p => /\d×/.test(p.sets) && !/^0×/.test(p.sets));
+    if (bw) pts = progressPoints(id, metric, true);
+    const days = P_RANGES[range][1];
+    if (days){ const cut = new Date(Date.now() - days*864e5).toISOString().slice(0,10); pts = pts.filter(p => p.date >= cut); }
+    const unit = bw ? { e1:"best reps", top:"best reps", vol:"total reps" }[metric] : P_METRICS[metric][1];
+    const mBtns = Object.entries(P_METRICS).filter(([k]) => !(bw && k === "top")).map(([k,[l]]) => `<button type="button" class="chip" data-m="${k}" aria-pressed="${k === metric}">${bw && k === "e1" ? "Best reps" : bw && k === "vol" ? "Total reps" : l}</button>`).join("");
+    const rBtns = Object.entries(P_RANGES).map(([k,[l]]) => `<button type="button" class="chip" data-r="${k}" aria-pressed="${k === range}">${l}</button>`).join("");
+    const note = bw ? "Bodyweight sets count reps. Drop and back-off sets are left out."
+      : { e1:"Estimated max from your best working set each session: weight × (1 + reps/30). Drop and back-off sets are left out.",
+          top:"Heaviest weight you finished a working set with each session.",
+          vol:"Weight × reps added up over your working sets each session. Goes up when you add sets, reps or weight." }[metric];
+    let html = `<div class="chips" role="group" aria-label="What to chart">${mBtns}</div><div class="chips" role="group" aria-label="Time range">${rBtns}</div>`;
+    if (!pts.length){ box.innerHTML = html + `<p class="sub">No sessions in this range.</p>`; wire(); return; }
+    const first = pts[0], last = pts[pts.length-1], best = pts.reduce((a,p) => p.v > a.v ? p : a, pts[0]), ch = last.v - first.v;
+    const pct = first.v ? Math.round(ch / first.v * 100) : 0;
+    html += `<div class="stats"><span><b>${last.v.toLocaleString()}</b>latest</span><span><b>${best.v.toLocaleString()}</b>best (${fmtDate(best.date)})</span>${pts.length > 1 ? `<span><b>${ch >= 0 ? "+" : ""}${ch.toLocaleString()}</b>${pct ? `${ch >= 0 ? "+" : ""}${pct}% ` : ""}since ${fmtDate(first.date)}</span>` : ""}</div>`;
+    if (pts.length < 2){ box.innerHTML = html + `<p class="sub">One session so far. Log it once more to see a line.</p><p class="sub">${esc(note)}</p>`; wire(); return; }
+    const W = 340, H = 180, L = 44, R = 14, T = 12, B = 26;
+    const t0 = Date.parse(first.date), t1 = Date.parse(last.date);
+    let lo = Math.min(...pts.map(p => p.v)), hi = Math.max(...pts.map(p => p.v));
+    const step = hi > 2000 ? 500 : hi > 400 ? 50 : 5;
+    const pad = Math.max(step, (hi - lo) * 0.15); lo = Math.max(0, Math.floor((lo - pad)/step)*step); hi = Math.ceil((hi + pad)/step)*step;
+    const x = d => L + (W - L - R) * ((Date.parse(d) - t0) / Math.max(1, t1 - t0));
+    const y = v => T + (H - T - B) * (1 - (v - lo) / Math.max(1, hi - lo));
+    const line = pts.map((p,i) => `${i ? "L" : "M"}${x(p.date).toFixed(1)},${y(p.v).toFixed(1)}`).join("");
+    const area = line + `L${x(last.date).toFixed(1)},${H-B}L${x(first.date).toFixed(1)},${H-B}Z`;
+    const mid = Math.round((lo + hi) / 2 / step) * step;
+    const fmtN = v => v >= 10000 ? (v/1000).toFixed(0) + "k" : v >= 1000 ? (v/1000).toFixed(1).replace(/\.0$/,"") + "k" : v;
+    html += `<div class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(ex.name || id)}: ${esc(unit)} over time">
+      ${[lo, mid, hi].map(v => `<line class="ax" x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke-dasharray="${v === lo ? "" : "3 4"}"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end">${fmtN(v)}</text>`).join("")}
+      <path class="ar" d="${area}"/><path class="ln" d="${line}"/>
+      ${pts.slice(0,-1).map(p => `<circle class="pt" cx="${x(p.date)}" cy="${y(p.v)}" r="3"/>`).join("")}
+      <circle class="end" cx="${x(last.date)}" cy="${y(last.v)}" r="5.5"/>
+      <circle class="sel" r="9" cx="${x(last.date)}" cy="${y(last.v)}"/>
+      ${pts.map((p,i) => `<circle class="hit" data-i="${i}" cx="${x(p.date)}" cy="${y(p.v)}" r="14"/>`).join("")}
+      <text x="${L}" y="${H-6}">${fmtDate(first.date)}</text><text x="${W-R}" y="${H-6}" text-anchor="end">${fmtDate(last.date)}</text>
+    </svg></div><div class="ptip" aria-live="polite"></div><p class="sub">${esc(note)} Tap a point for that day's sets.</p>`;
+    box.innerHTML = html;
+    const tip = box.querySelector(".ptip"), sel = box.querySelector(".sel");
+    const show = i => { const p = pts[i]; tip.innerHTML = `<b>${fmtDate(p.date)}</b> · ${p.v.toLocaleString()} ${esc(unit)}<br><span class="sub">Sets: ${esc(p.sets)}${bw ? " reps" : ""}</span>`; sel.setAttribute("cx", x(p.date)); sel.setAttribute("cy", y(p.v)); };
+    box.querySelectorAll(".hit").forEach(c => c.onclick = () => show(+c.dataset.i));
+    show(pts.length - 1);
+    wire();
+    function wire(){
+      box.querySelectorAll("[data-m]").forEach(b => b.onclick = () => { settings.progMetric = b.dataset.m; saveSettings(); drawProgress(box, id, ex); });
+      box.querySelectorAll("[data-r]").forEach(b => b.onclick = () => { settings.progRange = b.dataset.r; saveSettings(); drawProgress(box, id, ex); });
+    }
+  }
+  function openProgress(ex){
+    $("psTitle").textContent = ex.name;
+    drawProgress($("psBox"), ex.id, ex);
+    $("progSheet").classList.add("on");
+  }
+  $("psClose").onclick = () => $("progSheet").classList.remove("on");
+  $("psForm").onsubmit = e => e.preventDefault();
+  $("progSheet").addEventListener("click", e => { if (e.target === $("progSheet")) $("progSheet").classList.remove("on"); });
   function renderProgress(){
     const sel = $("progSel"), names = {};
     allExercises().forEach(e => { names[e.id] = names[e.id] || e; });
@@ -3385,31 +3475,7 @@ details.why{margin:4px 0;font-size:.84rem}details.why summary{cursor:pointer;col
     const prev = sel.value || settings.progId;
     sel.innerHTML = ids.map(id => `<option value="${esc(id)}">${esc(names[id] ? names[id].name : id)}</option>`).join("");
     sel.value = ids.includes(prev) ? prev : ids[0];
-    const id = sel.value, ex = names[id] || {}, pts = progressSeries(id);
-    const bw = !!ex.bw && pts.every(p => p.v === 0 || true) && !pts.some(p => /^[1-9]/.test(p.top));
-    const unit = bw ? "reps" : "lb";
-    const first = pts[0], last = pts[pts.length-1], best = pts.reduce((a,p) => p.v > a.v ? p : a, pts[0]);
-    const ch = last.v - first.v;
-    $("progStats").innerHTML = `<span><b>${last.v}</b>${bw ? "best reps" : "est. max now"}</span><span><b>${best.v}</b>best (${fmtDate(best.date)})</span><span><b>${ch >= 0 ? "+" : ""}${ch}</b>since ${fmtDate(first.date)}</span>`;
-    $("progNote").textContent = bw ? "Bodyweight sets: chart shows best reps." : "Estimated max from your best working set each session (weight × (1 + reps/30)). Drop and back-off sets are left out.";
-    // chart
-    const W = 340, H = 170, L = 38, R = 12, T = 12, B = 26;
-    if (pts.length < 2){ $("progChart").innerHTML = `<p class="sub">Log this exercise in one more session to see a trend line.</p>`; return; }
-    const t0 = Date.parse(first.date), t1 = Date.parse(last.date) || t0 + 1;
-    let lo = Math.min(...pts.map(p => p.v)), hi = Math.max(...pts.map(p => p.v));
-    const pad = Math.max(5, (hi - lo) * 0.15); lo = Math.max(0, Math.floor((lo - pad)/5)*5); hi = Math.ceil((hi + pad)/5)*5;
-    const x = d => L + (W - L - R) * ((Date.parse(d) - t0) / Math.max(1, t1 - t0));
-    const y = v => T + (H - T - B) * (1 - (v - lo) / Math.max(1, hi - lo));
-    const line = pts.map((p,i) => `${i ? "L" : "M"}${x(p.date).toFixed(1)},${y(p.v).toFixed(1)}`).join("");
-    const area = line + `L${x(last.date).toFixed(1)},${H-B}L${x(first.date).toFixed(1)},${H-B}Z`;
-    const mid = Math.round((lo + hi) / 2 / 5) * 5;
-    $("progChart").innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(ex.name || id)} estimated max over time">
-      ${[lo, mid, hi].map(v => `<line class="ax" x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke-dasharray="${v === lo ? "" : "3 4"}"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end">${v}</text>`).join("")}
-      <path class="ar" d="${area}"/><path class="ln" d="${line}"/>
-      ${pts.slice(0,-1).map(p => `<circle class="pt" cx="${x(p.date)}" cy="${y(p.v)}" r="3"/>`).join("")}
-      <circle class="end" cx="${x(last.date)}" cy="${y(last.v)}" r="5.5"/>
-      <text x="${L}" y="${H-6}">${fmtDate(first.date)}</text><text x="${W-R}" y="${H-6}" text-anchor="end">${fmtDate(last.date)}</text>
-    </svg>`;
+    drawProgress($("progBox"), sel.value, names[sel.value] || {});
   }
   $("progSel").onchange = () => { settings.progId = $("progSel").value; saveSettings(); renderProgress(); };
 

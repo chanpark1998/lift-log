@@ -331,6 +331,23 @@ details.why{margin:4px 0;font-size:.84rem}details.why summary{cursor:pointer;col
 .pvday{font-size:.8rem;color:var(--accent);font-weight:600;margin-top:4px}
 .pvex{display:flex;justify-content:space-between;gap:10px;font-size:.85rem;padding:2px 0}
 .pvex span:last-child{color:var(--muted);white-space:nowrap}
+.dpick{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.dpick button{font-size:.78rem;padding:8px 0;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--muted)}
+.dpick button.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+.dprow{border-bottom:1px solid var(--soft);font-size:.88rem}
+.dprow>summary,.dprow .dpline{list-style:none;display:flex;align-items:center;gap:10px;padding:7px 0;cursor:pointer}
+.dprow .dpline{cursor:default}
+.dprow>summary::-webkit-details-marker{display:none}
+.dprow .pwd{width:34px;flex:none;color:var(--muted);font-weight:600;font-size:.85rem}
+.dprow .r{margin-left:auto;font-size:.8rem;color:var(--muted)}
+.dprow.rest .nm{color:var(--muted)}
+.dprow .pvex{padding-left:44px;font-size:.8rem}
+.lkrow{display:flex;justify-content:center;margin:-2px 0}
+.lkchip{font-size:.75rem;padding:3px 12px;border-radius:99px;border:1px dashed var(--line);background:transparent;color:var(--muted)}
+.lkchip.on{border:1px solid var(--accent);color:var(--accent);background:var(--soft);font-weight:600}
+.sssug{background:var(--soft);border-radius:10px;padding:10px 11px;display:flex;flex-direction:column;gap:6px}
+.sssug b{color:var(--accent)}
+.sssug .pbr button{flex:0 0 auto}
 .panel h3{font-family:var(--display);font-size:1.3rem;text-transform:uppercase;margin:0}
 .panel select{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:9px;padding:8px 10px;font:inherit}
 .stats{display:flex;gap:14px;flex-wrap:wrap;font-size:.84rem;color:var(--muted)}
@@ -1537,6 +1554,55 @@ details.why{margin:4px 0;font-size:.84rem}details.why summary{cursor:pointer;col
   }
 
   /* ---------- Plan view ---------- */
+  /* ---------- supersets ---------- */
+  // Two exercises can share rest when they don't work the same muscles: push with pull, biceps with triceps,
+  // side or rear delts with most things. Main lifts keep their full rest. Both need the same number of sets.
+  const SSGROUP = { Chest:"push", "Front Delts":"push", Triceps:"push", Back:"pull", Biceps:"pull", "Rear Delts":"pull",
+    Quads:"legs", Hamstrings:"legs", Glutes:"legs", Adductors:"legs", Calves:"calves", "Side Delts":"sdelt", Core:"core" };
+  function ssCompete(a, b){
+    const ma = (meta(a) || {}).muscle, mb = (meta(b) || {}).muscle;
+    if (!ma || !mb) return true; // can't tell, so don't suggest it
+    if (ma === mb) return true;
+    const ga = SSGROUP[ma], gb = SSGROUP[mb];
+    if (ga && ga === gb && ["push","pull","legs"].includes(ga)) return true;
+    if ((ma === "Side Delts" && mb === "Front Delts") || (mb === "Side Delts" && ma === "Front Delts")) return true;
+    return false;
+  }
+  const soloRest = e => e.restSolo ?? ((meta(e) || {}).rest ?? 90);
+  function ssLink(e){ if (!e.ss){ e.restSolo = e.rest || soloRest(e); e.ss = true; e.rest = 0; } }
+  function ssUnlink(e){ if (e.ss){ e.ss = false; e.rest = soloRest(e); delete e.restSolo; } }
+  // suggested pairs for one day: returns a new exercise list, or null if nothing worth pairing
+  function ssSuggest(list){
+    const out = clone(list), used = new Set();
+    let pairs = 0;
+    for (let i = 0; i < out.length; i++){
+      const a = out[i];
+      if (used.has(a) || a.main || a.ss || (i > 0 && out[i - 1].ss)) continue;
+      for (let j = i + 1; j < out.length; j++){
+        const b = out[j];
+        if (used.has(b) || b.main || b.ss || (out[j - 1] && out[j - 1].ss && j - 1 !== i)) continue;
+        if (a.reps.length !== b.reps.length || ssCompete(a, b)) continue;
+        out.splice(j, 1); out.splice(i + 1, 0, b);
+        ssLink(a); used.add(a); used.add(b); pairs++; break;
+      }
+    }
+    if (!pairs) return null;
+    const saved = dayMinutes(list) - dayMinutes(out);
+    return saved >= 3 ? { list: out, pairs, saved } : null;
+  }
+  // tap between two exercises: pair or unpair them. Returns a message when it can't.
+  function ssToggle(a, b){
+    if (a.ss){ ssUnlink(a); return null; }
+    if (a.reps.length !== b.reps.length) return `${a.name} has ${a.reps.length} sets and ${b.name} has ${b.reps.length}. Give them the same number of sets to superset them.`;
+    ssLink(a);
+    // one short heads-up, most important first
+    if (a.main || b.main) return `Paired. ${(a.main ? a : b).name} loses its full rest`;
+    if (b.ss) return "Paired. That's 3 exercises in a row";
+    if (ssCompete(a, b) && (meta(a) || {}).muscle && (meta(b) || {}).muscle) return `Paired. Same muscles, so the second will feel weaker`;
+    return "";
+  }
+  let ssUndo = null; // { di, prev } after applying a suggestion in Edit routine
+
   /* ---------- programs: presets, switching, adding from a file ---------- */
   // Built-in programs. Exercises use the ids you already log under, so their history and next-weight hints carry over.
   const PRESETS = [
@@ -1592,10 +1658,10 @@ details.why{margin:4px 0;font-size:.84rem}details.why summary{cursor:pointer;col
     Object.keys(plan.overrides).forEach(k => { if (k >= today()) delete plan.overrides[k]; });
     dayId = null; writeStore(); selectDate(today()); renderPlan(); toast(`Switched to ${name}`);
   }
-  function switchProgram(i){
+  function switchProgram(i, picked){
     const target = plan.saved[i]; if (!target) return;
     plan.saved.splice(i, 1);
-    const sched = target.assign && Object.keys(target.assign).length && target.program.days.some(d => Object.values(target.assign).includes(d.id))
+    const sched = picked || target.assign && Object.keys(target.assign).length && target.program.days.some(d => Object.values(target.assign).includes(d.id))
       ? { assign: target.assign, rest: target.rest || [] } : null;
     adoptProgram(target.program, target.name, sched);
   }
@@ -1607,23 +1673,45 @@ details.why{margin:4px 0;font-size:.84rem}details.why summary{cursor:pointer;col
     return on;
   }
   function dayStrip(on){ return `<div class="pdays">${["S","M","T","W","T","F","S"].map((l, w) => `<span class="${on.has(w) ? "on" : ""}">${l}</span>`).join("")}</div>`; }
-  function previewProgram(prog, onSwitch){
-    const known = new Set(); sessions.forEach(s => Object.keys(s.sets || {}).forEach(id => { if ((s.sets[id] || []).some(x => x && x.done)) known.add(id); }));
+  // Preview a program and choose its lifting days before switching. onSwitch gets { assign, rest }.
+  function previewProgram(prog, onSwitch, savedAssign){
+    const known = new Set(); sessions.forEach(x => Object.keys(x.sets || {}).forEach(id => { if ((x.sets[id] || []).some(y => y && y.done)) known.add(id); }));
     const ids = new Set(prog.days.flatMap(d => d.exercises.map(e => e.id)));
     const carry = [...ids].filter(id => known.has(id)).length;
-    const on = daysOf(prog);
+    const N = prog.days.length;
+    // starting days: the saved schedule, the program's own weekdays, or your current open days
+    let picked = new Set(daysOf(prog, savedAssign && Object.keys(savedAssign).length ? savedAssign : null));
+    if (picked.size !== N){ picked = new Set(WEEK_ORDER.filter(w => !plan.rest.includes(w)).slice(0, N)); }
+    if (picked.size < N) WEEK_ORDER.forEach(w => { if (picked.size < N) picked.add(w); });
+    const schedule = () => {
+      const order = WEEK_ORDER.filter(w => picked.has(w)), assign = {};
+      prog.days.forEach((d, k) => { if (order[k] != null) assign[order[k]] = d.id; });
+      return { assign, rest: WEEK_ORDER.filter(w => !picked.has(w)) };
+    };
     const sh = document.createElement("div"); sh.className = "sheet on";
-    const f = document.createElement("form");
-    f.innerHTML = `<h3>${esc(prog.name)}</h3><p class="sub">${on.size ? [...on].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map(w => WD[w]).join(" · ") : prog.days.length + " days"} · ${exCount(prog)} exercises</p>` +
-      prog.days.map(d => `<div class="pvday">${Number.isInteger(d.weekday) ? WD[d.weekday] + " · " : ""}${esc(d.name)}</div>` +
-        d.exercises.map(e => { const r = e.reps || [], same = r.every(x => x === r[0]); return `<div class="pvex"><span>${esc(e.name)}${e.main ? " · main" : ""}${e.pyramid ? " · pyramid" : ""}</span><span>${e.pyramid ? r[0] + "→" + r[r.length - 1] : same ? r.length + "×" + r[0] : r.join("/")}</span></div>`; }).join("")).join("") +
-      `<p class="sub">${carry ? `Your history carries over for the ${carry} exercise${carry === 1 ? "" : "s"} you already log.` : "These exercises start fresh."} Your current program stays saved, so you can switch back.</p>` +
-      `<div class="pbr"><button type="button" class="btn2 pvclose">Close</button><button type="button" class="btnp pvgo">Switch to this</button></div>`;
-    sh.appendChild(f); document.body.appendChild(sh);
+    const f = document.createElement("form"); sh.appendChild(f); document.body.appendChild(sh);
     const close = () => sh.remove();
     sh.addEventListener("click", e => { if (e.target === sh) close(); });
-    f.querySelector(".pvclose").onclick = close;
-    f.querySelector(".pvgo").onclick = () => { close(); onSwitch(); };
+    const draw = () => {
+      const sc = schedule(), short = N - picked.size;
+      let rep = null; const keep = program; program = prog; try { rep = recoveryReport(sc.assign); } catch (e) {} finally { program = keep; }
+      const bad = rep && rep.lines.find(l => !l.ok && !l.soft);
+      f.innerHTML = `<h3>${esc(prog.name)}</h3><p class="sub">${exCount(prog)} exercises · ${N} workout${N === 1 ? "" : "s"} a week</p>` +
+        `<div class="hh2"><b>Your lifting days</b><span class="sub">${Math.min(picked.size, N)} of ${N} picked${picked.size > N ? ` + ${picked.size - N} spare` : ""}</span></div>` +
+        `<div class="dpick">${WEEK_ORDER.map(w => `<button type="button" data-w="${w}" class="${picked.has(w) ? "on" : ""}" aria-pressed="${picked.has(w)}">${WD[w]}</button>`).join("")}</div>` +
+        `<div>${WEEK_ORDER.map(w => { const id = sc.assign[w], d = id ? prog.days.find(x => x.id === id) : null;
+            if (!d) return `<div class="dprow rest"><div class="dpline"><b class="pwd">${WD[w]}</b><span class="nm">${picked.has(w) ? "Run + flexibility" : "Rest"}</span></div></div>`;
+            return `<details class="dprow"><summary><b class="pwd">${WD[w]}</b><span class="nm">${esc(d.name)}</span><span class="r">~${dayMinutes(d.exercises)} min</span></summary>` +
+              d.exercises.map(e => { const r = e.reps || [], same = r.every(x => x === r[0]); return `<div class="pvex"><span>${esc(e.name)}${e.main ? " · main" : ""}${e.ss ? " · superset" : ""}</span><span>${e.pyramid ? r[0] + "→" + r[r.length - 1] : same ? r.length + "×" + r[0] : r.join("/")}</span></div>`; }).join("") + `</details>`; }).join("")}</div>` +
+        (short > 0 ? `<p class="sub">Pick ${short} more day${short === 1 ? "" : "s"} to fit every workout.</p>`
+          : bad ? `<p class="sub warnc">! ${esc(bad.text)}</p>` : `<p class="sub okc">✓ Spaced for recovery</p>`) +
+        `<p class="sub">Tap a workout to see its exercises. ${carry ? `Your history carries over for the ${carry} exercise${carry === 1 ? "" : "s"} you already log.` : "These exercises start fresh."} Your current program stays saved, so you can switch back.</p>` +
+        `<div class="pbr"><button type="button" class="btn2 pvclose">Close</button><button type="button" class="btnp pvgo">${short > 0 ? `Pick ${short} more day${short === 1 ? "" : "s"}` : "Switch with these days"}</button></div>`;
+      f.querySelectorAll(".dpick button").forEach(b => b.onclick = () => { const w = +b.dataset.w; picked.has(w) ? picked.delete(w) : picked.add(w); draw(); });
+      f.querySelector(".pvclose").onclick = close;
+      f.querySelector(".pvgo").onclick = () => { if (short > 0){ toast(`Pick ${short} more day${short === 1 ? "" : "s"} first`); return; } close(); onSwitch(schedule()); };
+    };
+    draw();
   }
   // a program file: { program: { name, days:[{ name, weekday?, exercises:[{ name, reps:[…], rest?, inc?, main?, pyramid?, bw?, note? }] }] } }
   function programFromFile(d){
@@ -1793,14 +1881,12 @@ details.why{margin:4px 0;font-size:.84rem}details.why summary{cursor:pointer;col
       btn(row, "Edit routine", "btnp", () => startEdit()); }
     plan.saved.forEach((sp, i) => {
       const row = card(sp.name, `${exCount(sp.program)} exercises`, daysOf(sp.program, sp.assign), false);
-      btn(row, "Preview", "btn2", () => previewProgram(sp.program, () => switchProgram(i)));
-      btn(row, "Switch to this", "btnp", () => switchProgram(i));
+      btn(row, "Choose days and switch", "btnp", () => previewProgram(sp.program, sched => switchProgram(i, sched), sp.assign));
     });
     presets.forEach(p => {
       const prog = buildPreset(p);
       const row = card(p.name, `${exCount(prog)} exercises`, daysOf(prog), false);
-      btn(row, "Preview", "btn2", () => previewProgram(prog, () => adoptProgram(prog, p.name)));
-      btn(row, "Switch to this", "btnp", () => adoptProgram(prog, p.name));
+      btn(row, "Choose days and switch", "btnp", () => previewProgram(prog, sched => adoptProgram(prog, p.name, sched)));
     });
     { const fi = document.createElement("input"); fi.type = "file"; fi.accept = "application/json,.json"; fi.style.display = "none";
       fi.onchange = async () => {
@@ -2243,7 +2329,25 @@ details.why{margin:4px 0;font-size:.84rem}details.why summary{cursor:pointer;col
       box.addEventListener("toggle", () => { if (box.open) buildOpen = di; });
       const bx = box.querySelector(".bex");
       bx.insertAdjacentHTML("beforeend", orderHTML(dd.exercises, false));
+      { const sug = ssSuggest(dd.exercises), undo = ssUndo && ssUndo.di === di;
+        if (sug || undo){
+          const sb = document.createElement("div"); sb.className = "sssug";
+          sb.innerHTML = undo ? `<b>Supersets added</b><span class="sub">Saves time on ${esc(dd.name)}. Changes apply when you save.</span><div class="pbr"><button type="button" class="btn2">Undo</button></div>`
+            : `<b>Save ~${sug.saved} min with ${sug.pairs} superset${sug.pairs === 1 ? "" : "s"}</b><span class="sub">Pairs muscles that don't compete, so your lifts don't suffer.${dd.exercises.some(x => x.main) ? " Main lifts keep their full rest." : ""} Needs two stations free at once.</span><div class="pbr"><button type="button" class="btnp">Apply</button></div>`;
+          sb.querySelector("button").onclick = () => {
+            if (undo){ dd.exercises.splice(0, dd.exercises.length, ...ssUndo.prev); ssUndo = null; toast("Supersets removed"); }
+            else { ssUndo = { di, prev: clone(dd.exercises) }; dd.exercises.splice(0, dd.exercises.length, ...sug.list); toast(`Added ${sug.pairs} superset${sug.pairs === 1 ? "" : "s"}`); }
+            buildOpen = di; renderBuild();
+          };
+          bx.appendChild(sb);
+        } }
       dd.exercises.forEach((e, i) => {
+        if (i > 0){
+          const prev = dd.exercises[i - 1], lr = document.createElement("div"); lr.className = "lkrow";
+          lr.innerHTML = `<button type="button" class="lkchip${prev.ss ? " on" : ""}" aria-pressed="${!!prev.ss}" aria-label="${prev.ss ? "Unpair" : "Superset"} ${esc(prev.name)} and ${esc(e.name)}">⛓ ${prev.ss ? "superset" : "link"}</button>`;
+          lr.querySelector("button").onclick = () => { const msg = ssToggle(prev, e); if (msg) toast(msg); ssUndo = null; buildOpen = di; renderBuild(); };
+          bx.appendChild(lr);
+        }
         const r = document.createElement("div"); r.className = "brow";
         r.innerHTML = `<span><b>${esc(e.name)}</b><small>${repLabel(e)}${e.ss && dd.exercises[i + 1] ? " · superset with next" : ""}${e.purpose ? " · " + esc(e.purpose) : ""}</small></span>
           <span class="bbtns"><button type="button" class="linkbtn bup" aria-label="Move up"${i ? "" : " disabled"}>↑</button><button type="button" class="linkbtn bdn" aria-label="Move down"${i < dd.exercises.length - 1 ? "" : " disabled"}>↓</button><button type="button" class="linkbtn bmv">Move</button><button type="button" class="linkbtn bswap">Swap</button><button type="button" class="linkbtn brm">Remove</button></span>`;
@@ -3381,6 +3485,21 @@ details.why{margin:4px 0;font-size:.84rem}details.why summary{cursor:pointer;col
       btns.children[0].onclick = () => { const l = mainSets(arr).slice(-1)[0]; const drops = arr.filter(x => x.drop); const base = mainSets(arr); base.push({ w: l ? l.w : "", r:"", done:false }); cur.sets[ex.id] = base.concat(drops); queueSave(); render(); };
       if (btns.children[1]) btns.children[1].onclick = () => { arr.pop(); queueSave(); render(); };
       card.appendChild(btns);
+      if (ei > 0){
+        const prevItem = list[ei - 1], linked = ssOf(list, ei - 1), lr = document.createElement("div"); lr.className = "lkrow";
+        lr.innerHTML = `<button type="button" class="lkchip${linked ? " on" : ""}" aria-pressed="${linked}">⛓ ${linked ? "superset" : "link"}</button>`;
+        lr.querySelector("button").onclick = () => {
+          const a = clone(prevItem.ex); if (typeof a.ss !== "boolean") a.ss = linked;
+          const msg = ssToggle(a, item.ex);
+          if (msg && !a.ss){ toast(msg); return; }
+          if (prevItem.extra){ const k = cur.extra.indexOf(prevItem.ex); if (k >= 0) cur.extra[k] = a; }
+          else { const orig = d.exercises.find(x => x.id === prevItem.slot);
+            if (orig && JSON.stringify(orig) === JSON.stringify(a)) delete cur.mods[prevItem.slot]; else cur.mods[prevItem.slot] = a; }
+          queueSave(); writeStore(); render();
+          toast(msg || (a.ss ? "Superset for today. Use Edit routine to keep it." : "Unpaired for today"));
+        };
+        el.appendChild(lr);
+      }
       el.appendChild(card);
     });
     const cd = prepCard("cool", list); if (cd) el.appendChild(cd);
@@ -3500,7 +3619,7 @@ details.why{margin:4px 0;font-size:.84rem}details.why summary{cursor:pointer;col
   $("tSkip").onclick = () => { if (tDone){ tEnd = Date.now(); tick(); return; } clearInterval(tInt); tInt = null; $("timer").className = "timer"; };
 
   let toastT = null;
-  function toast(msg){ const t = $("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("on"), 2200); }
+  function toast(msg){ const t = $("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("on"), Math.max(2200, String(msg).length * 55)); }
 
   /* ---------- data ---------- */
   function setStatus(msg, bad){ const s = $("status"); if (!msg){ s.style.display = "none"; return; } s.style.display = "block"; s.textContent = msg; s.className = "banner" + (bad ? " bad" : ""); }

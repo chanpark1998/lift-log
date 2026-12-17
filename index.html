@@ -317,6 +317,20 @@ details.why{margin:4px 0;font-size:.84rem}details.why summary{cursor:pointer;col
 .bk{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:10px;background:var(--soft);font-size:.88rem;border-left:3px solid var(--warn)}
 .bk button,.btnp{border:0;background:var(--accent);color:var(--accent-ink);border-radius:8px;padding:7px 12px;font-weight:600;font-size:.85rem;white-space:nowrap}
 .panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.prog{border:1px solid var(--line);border-radius:10px;padding:10px 11px;display:flex;flex-direction:column;gap:8px}
+.prog.cur{border-color:var(--accent)}
+.prog .pt{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.prog .pt .sub{white-space:nowrap}
+.prog .tag{font-size:.72rem;padding:2px 8px;border-radius:99px;background:var(--soft);color:var(--accent);font-weight:600;white-space:nowrap}
+.pdays{display:flex;gap:4px}
+.pdays span{font-size:.72rem;width:24px;text-align:center;padding:3px 0;border-radius:6px;background:var(--soft);color:var(--muted)}
+.pdays span.on{background:var(--accent);color:var(--accent-ink);font-weight:600}
+.pbr{display:flex;gap:8px}
+.pbr button{flex:1}
+.btn2{border:1px solid var(--line);background:var(--surface);border-radius:8px;font-weight:600;font-size:.85rem;padding:7px 12px;color:var(--ink)}
+.pvday{font-size:.8rem;color:var(--accent);font-weight:600;margin-top:4px}
+.pvex{display:flex;justify-content:space-between;gap:10px;font-size:.85rem;padding:2px 0}
+.pvex span:last-child{color:var(--muted);white-space:nowrap}
 .panel h3{font-family:var(--display);font-size:1.3rem;text-transform:uppercase;margin:0}
 .panel select{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:9px;padding:8px 10px;font:inherit}
 .stats{display:flex;gap:14px;flex-wrap:wrap;font-size:.84rem;color:var(--muted)}
@@ -1523,14 +1537,112 @@ details.why{margin:4px 0;font-size:.84rem}details.why summary{cursor:pointer;col
   }
 
   /* ---------- Plan view ---------- */
+  /* ---------- programs: presets, switching, adding from a file ---------- */
+  // Built-in programs. Exercises use the ids you already log under, so their history and next-weight hints carry over.
+  const PRESETS = [
+    { name: "Chan Strength and Hypertrophy", days: [
+      { id:"cs_upper", name:"Upper Body Strength", weekday:1, ex:[
+        { n:"Barbell Bench Press", id:"bench", reps:[5,5,5], rest:240, main:true, note:"Main exercise of the day. Aim for +1 rep or more weight each time." },
+        { n:"Seated Machine Shoulder Press", id:"mshp", reps:[12,12,12], rest:150 },
+        { n:"Chin-ups", id:"chin", reps:[5,5,5], rest:120, bw:true, note:"Work up to your bodyweight. Heavy lat pulldowns or the assisted chin-up machine are fine swaps." },
+        { n:"Dumbbell Row", reps:[8,8,8], rest:120, note:"Add weight over time." },
+        { n:"Dumbbell Lateral Raise", id:"lat_up", reps:[10,10,10], rest:90 },
+        { n:"Barbell Curl", reps:[10,10,10], rest:120, note:"Focus on getting stronger here." },
+        { n:"Bar Tricep Pushdown", id:"pushdown", reps:[10,10,10], rest:120, note:"Rope or bar handle. Full contraction, and get stronger over time." } ]},
+      { id:"cs_bb", name:"Bodybuilding Day", weekday:3, ex:[
+        { n:"Incline Barbell Bench Press", id:"incline", reps:[20,15,12,10,8], rest:150, pyramid:true, note:"Pyramid: add weight each set. Each set is tracked on its own. Feel the burn!" },
+        { n:"Lat Pulldown", id:"pulldown", reps:[12,12,12], rest:90 },
+        { n:"Machine Row (single-arm, chest-supported)", id:"mrow", reps:[15,15,15], rest:90 },
+        { n:"Dumbbell Fly", reps:[15,15,15], rest:75 },
+        { n:"Dumbbell Lateral Raise", id:"lat_bb", reps:[15,15,15], rest:60 } ]},
+      { id:"cs_legs", name:"Legs", weekday:4, ex:[
+        { n:"Leg Press", id:"legpress", reps:[10,10,10,10,10], rest:180, main:true, note:"Or Hack Squat. Add weight over time." },
+        { n:"Standing Dumbbell Calf Raise", reps:[10,10,10,10], rest:75, note:"Hold a dumbbell in each hand to progress." },
+        { n:"Leg Extension", id:"legext", reps:[25,25,25], rest:75, note:"Light weight. Feel the burn!" },
+        { n:"Prone Machine Hamstring Curl", id:"hamcurl", reps:[12,12,12], rest:90, note:"Feel the burn here too!" } ]},
+      { id:"cs_sa", name:"Shoulders and Arms", weekday:6, ex:[
+        { n:"Dumbbell Shoulder Press", id:"dbpress", reps:[20,15,12,10,8], rest:180, pyramid:true, note:"Pyramid like the incline bench: add weight each set." },
+        { n:"Dumbbell Lateral Raise", id:"lat_sa", reps:[15,15,15], rest:60, note:"Feel the burn!" },
+        { n:"Seated Dumbbell Rear Delt Fly", id:"reardelt", reps:[12,12,12], rest:60 },
+        { n:"Cable Upright Row", id:"uprow", reps:[15,15,15], rest:90 },
+        { n:"Preacher Curl", id:"preacher_s", reps:[10,10,10], rest:90 },
+        { n:"Seated Cable Overhead Tricep Extension", id:"ohtri", reps:[10,10,10], rest:120, note:"Go heavy if you can!" } ]} ]}
+  ];
+  function buildPreset(p){
+    return { name: p.name, days: p.days.map(d => ({ id: d.id, name: d.name, weekday: d.weekday, exercises: d.ex.map((x, i) => {
+      const base = exFromTemplate({ name: x.n, sets: x.reps.length, reps: x.reps[0] });
+      const e = Object.assign(base, { id: x.id || base.id, name: x.n, reps: x.reps.slice(), rest: x.rest, main: !!x.main, bw: x.bw ?? base.bw, ss: false, group: String.fromCharCode(65 + i) });
+      if (x.pyramid) e.pyramid = true;
+      if (x.note) e.note = x.note;
+      return e;
+    }) })) };
+  }
+  // if every day names a weekday, schedule by those days
+  function weekdaySchedule(prog){
+    if (!prog.days.length || !prog.days.every(d => Number.isInteger(d.weekday))) return null;
+    const assign = {}; prog.days.forEach(d => { if (assign[d.weekday] == null) assign[d.weekday] = d.id; });
+    return { assign, rest: [0,1,2,3,4,5,6].filter(w => assign[w] == null) };
+  }
+  function adoptProgram(next, name, sched){
+    plan.saved.push({ name: program.name || "Previous program", program: clone(program), savedAt: today(), assign: clone(plan.assign), rest: clone(plan.rest) });
+    program = clone(next); program.name = program.name || name;
+    const s = sched || weekdaySchedule(program);
+    if (s){ touchPlan(); plan.assign = clone(s.assign); plan.rest = clone(s.rest); }
+    else { plan.assign = {}; rearrange(); }
+    Object.keys(plan.overrides).forEach(k => { if (k >= today()) delete plan.overrides[k]; });
+    dayId = null; writeStore(); selectDate(today()); renderPlan(); toast(`Switched to ${name}`);
+  }
   function switchProgram(i){
     const target = plan.saved[i]; if (!target) return;
     plan.saved.splice(i, 1);
-    plan.saved.push({ name: program.name || "Previous program", program: clone(program), savedAt: today() });
-    program = clone(target.program);
-    plan.assign = {}; rearrange();
-    Object.keys(plan.overrides).forEach(k => { if (k >= today()) delete plan.overrides[k]; });
-    dayId = null; writeStore(); selectDate(today()); toast(`Switched to ${target.name}`);
+    const sched = target.assign && Object.keys(target.assign).length && target.program.days.some(d => Object.values(target.assign).includes(d.id))
+      ? { assign: target.assign, rest: target.rest || [] } : null;
+    adoptProgram(target.program, target.name, sched);
+  }
+  function exCount(prog){ return prog.days.reduce((a, d) => a + d.exercises.length, 0); }
+  function daysOf(prog, assign){
+    const on = new Set();
+    if (assign) Object.entries(assign).forEach(([w, id]) => { if (prog.days.some(d => d.id === id)) on.add(+w); });
+    else { const s = weekdaySchedule(prog); if (s) Object.keys(s.assign).forEach(w => on.add(+w)); }
+    return on;
+  }
+  function dayStrip(on){ return `<div class="pdays">${["S","M","T","W","T","F","S"].map((l, w) => `<span class="${on.has(w) ? "on" : ""}">${l}</span>`).join("")}</div>`; }
+  function previewProgram(prog, onSwitch){
+    const known = new Set(); sessions.forEach(s => Object.keys(s.sets || {}).forEach(id => { if ((s.sets[id] || []).some(x => x && x.done)) known.add(id); }));
+    const ids = new Set(prog.days.flatMap(d => d.exercises.map(e => e.id)));
+    const carry = [...ids].filter(id => known.has(id)).length;
+    const on = daysOf(prog);
+    const sh = document.createElement("div"); sh.className = "sheet on";
+    const f = document.createElement("form");
+    f.innerHTML = `<h3>${esc(prog.name)}</h3><p class="sub">${on.size ? [...on].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map(w => WD[w]).join(" · ") : prog.days.length + " days"} · ${exCount(prog)} exercises</p>` +
+      prog.days.map(d => `<div class="pvday">${Number.isInteger(d.weekday) ? WD[d.weekday] + " · " : ""}${esc(d.name)}</div>` +
+        d.exercises.map(e => { const r = e.reps || [], same = r.every(x => x === r[0]); return `<div class="pvex"><span>${esc(e.name)}${e.main ? " · main" : ""}${e.pyramid ? " · pyramid" : ""}</span><span>${e.pyramid ? r[0] + "→" + r[r.length - 1] : same ? r.length + "×" + r[0] : r.join("/")}</span></div>`; }).join("")).join("") +
+      `<p class="sub">${carry ? `Your history carries over for the ${carry} exercise${carry === 1 ? "" : "s"} you already log.` : "These exercises start fresh."} Your current program stays saved, so you can switch back.</p>` +
+      `<div class="pbr"><button type="button" class="btn2 pvclose">Close</button><button type="button" class="btnp pvgo">Switch to this</button></div>`;
+    sh.appendChild(f); document.body.appendChild(sh);
+    const close = () => sh.remove();
+    sh.addEventListener("click", e => { if (e.target === sh) close(); });
+    f.querySelector(".pvclose").onclick = close;
+    f.querySelector(".pvgo").onclick = () => { close(); onSwitch(); };
+  }
+  // a program file: { program: { name, days:[{ name, weekday?, exercises:[{ name, reps:[…], rest?, inc?, main?, pyramid?, bw?, note? }] }] } }
+  function programFromFile(d){
+    const p = d && (d.program || d);
+    if (!p || !Array.isArray(p.days) || !p.days.length) throw new Error("bad");
+    const taken = new Set();
+    const days = p.days.map((dd, i) => {
+      if (!dd || !Array.isArray(dd.exercises)) throw new Error("bad");
+      return { id: dd.id || "f" + Date.now().toString(36) + i, name: dd.name || `Day ${i + 1}`, ...(Number.isInteger(dd.weekday) ? { weekday: dd.weekday } : {}),
+        exercises: dd.exercises.map((x, k) => {
+          if (!x || !x.name || !Array.isArray(x.reps) || !x.reps.length) throw new Error("bad");
+          const base = exFromTemplate({ name: x.name, sets: x.reps.length, reps: x.reps[0] });
+          let id = x.id || base.id; while (taken.has(id)) id += "_2"; taken.add(id);
+          const e = Object.assign(base, { id, name: x.name, reps: x.reps.map(Number), rest: x.rest ?? base.rest, inc: x.inc ?? base.inc, main: !!x.main, bw: x.bw ?? base.bw, ss: !!x.ss, group: String.fromCharCode(65 + k) });
+          if (x.pyramid) e.pyramid = true; if (x.note) e.note = String(x.note); if (x.purpose) e.purpose = String(x.purpose);
+          return e;
+        }) };
+    });
+    return { name: p.name || "Imported program", days };
   }
   function renderPlan(){
     const el = $("view-plan"); el.innerHTML = "";
@@ -1642,7 +1754,8 @@ details.why{margin:4px 0;font-size:.84rem}details.why summary{cursor:pointer;col
     eb.onclick = () => startEdit();
     const nb = document.createElement("button"); nb.type = "button"; nb.style.cssText = "border:1px solid var(--line);background:var(--surface);border-radius:8px;font-weight:600;font-size:.85rem"; nb.textContent = "Build new routine";
     nb.onclick = () => { draft = null; showTab("build"); };
-    brow.append(eb, nb);
+    brow.style.gridTemplateColumns = "1fr";
+    brow.append(nb);
     el.appendChild(brow);
 
     // recovery check
@@ -1667,16 +1780,41 @@ details.why{margin:4px 0;font-size:.84rem}details.why summary{cursor:pointer;col
     // evidence check of the current routine
     { const cr = document.createElement("details"); cr.className = "panel fold evwrap"; const chk = evidenceCheck(program.days, { prio: plan.prio, phase: phaseOf() ? plan.phase.goal : null, styleR: plan.style }, 75);
       cr.innerHTML = `<summary><b>Evidence check</b><span class="sub">${chk.filter(c => c.ok).length}/${chk.length} pass</span></summary>` + evidenceHTML(chk) + benchHTML(program.days, program.days.length, { prio: plan.prio }); el.appendChild(cr); }
-    // saved programs
-    if (!plan.saved.length && !plan.trial) return;
-    const pg = document.createElement("details"); pg.className = "panel fold";
-    pg.innerHTML = `<summary><b>Saved programs</b><span class="sub">${plan.saved.length} saved</span></summary>${plan.trial ? `<p class="sub">New routine: week ${Math.floor((Date.parse(today()) - Date.parse(plan.trial.start)) / (7*86400000)) + 1}; review after the deload week.</p>` : ""}`;
+    // programs: current, saved, built-in presets, add from a file
+    const pg = document.createElement("div"); pg.className = "panel";
+    const names = new Set([program.name, ...plan.saved.map(sp => sp.name)]);
+    const presets = PRESETS.filter(p => !names.has(p.name));
+    pg.innerHTML = `<div class="hh2"><b>Programs</b><span class="sub">${1 + plan.saved.length + presets.length} programs</span></div>` +
+      (plan.trial ? `<p class="sub">New routine: week ${Math.floor((Date.parse(today()) - Date.parse(plan.trial.start)) / (7*86400000)) + 1}; review after the deload week.</p>` : "");
+    const card = (name, sub, on, cur) => { const c = document.createElement("div"); c.className = "prog" + (cur ? " cur" : "");
+      c.innerHTML = `<div class="pt"><b>${esc(name)}</b>${cur ? `<span class="tag">Current</span>` : `<span class="sub">${sub}</span>`}</div>${dayStrip(on)}<div class="pbr"></div>`; pg.appendChild(c); return c.querySelector(".pbr"); };
+    const btn = (row, text, cls, fn) => { const b = document.createElement("button"); b.type = "button"; b.className = cls; b.textContent = text; b.onclick = fn; row.appendChild(b); };
+    { const row = card(program.name || "Your program", "", new Set(Object.keys(plan.assign).filter(w => !plan.rest.includes(+w)).map(Number)), true);
+      btn(row, "Edit routine", "btnp", () => startEdit()); }
     plan.saved.forEach((sp, i) => {
-      const b = document.createElement("button"); b.type = "button"; b.className = "ghost";
-      b.textContent = `Switch to ${sp.name}`;
-      b.onclick = () => switchProgram(i);
-      pg.appendChild(b);
+      const row = card(sp.name, `${exCount(sp.program)} exercises`, daysOf(sp.program, sp.assign), false);
+      btn(row, "Preview", "btn2", () => previewProgram(sp.program, () => switchProgram(i)));
+      btn(row, "Switch to this", "btnp", () => switchProgram(i));
     });
+    presets.forEach(p => {
+      const prog = buildPreset(p);
+      const row = card(p.name, `${exCount(prog)} exercises`, daysOf(prog), false);
+      btn(row, "Preview", "btn2", () => previewProgram(prog, () => adoptProgram(prog, p.name)));
+      btn(row, "Switch to this", "btnp", () => adoptProgram(prog, p.name));
+    });
+    { const fi = document.createElement("input"); fi.type = "file"; fi.accept = "application/json,.json"; fi.style.display = "none";
+      fi.onchange = async () => {
+        const f = fi.files[0]; if (!f) return;
+        try {
+          const prog = programFromFile(JSON.parse(await f.text()));
+          plan.saved.push({ name: prog.name, program: prog, savedAt: today() });
+          writeStore(); renderPlan(); toast(`Added ${prog.name}`);
+        } catch (e) { toast("That file isn't a Lift Log program"); }
+        fi.value = "";
+      };
+      pg.appendChild(fi);
+      const row = document.createElement("div"); row.className = "pbr"; pg.appendChild(row);
+      btn(row, "Add program from file", "btn2", () => fi.click()); }
     el.appendChild(pg);
   }
 

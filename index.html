@@ -3049,21 +3049,27 @@ details.why{margin:4px 0;font-size:.84rem}details.why summary{cursor:pointer;col
     }
     if (!src) return null;
     const e1 = src.e * conv, step = ex.inc || 5, n = ex.reps.length;
-    let prev = 0, repeats = false;
-    const weights = ex.reps.map((r, i) => {
-      const rir = i === n - 1 ? 1 : 2, E = e1 * (1 - 0.02 * i); // max after fatigue from earlier sets
+    // what each set could take on its own: ~2 reps left (1 on the last), less a little for earlier sets' fatigue
+    const ideal = ex.reps.map((r, i) => {
+      const rir = i === n - 1 ? 1 : 2, E = e1 * (1 - 0.02 * i);
       const exact = E / (1 + (r + rir) / 30);
       let w = Math.round(exact / step) * step;
       // rounding up must not eat more than 1 of the planned spare reps, else round down
       if (w > exact && 30 * (E / w - 1) - r < rir - 1) w = Math.floor(exact / step) * step;
-      w = Math.max(step, w);
-      if (w <= prev){ repeats = true; w = prev; }
-      prev = w; return w;
+      return Math.max(step, w);
     });
+    // a pyramid adds weight every set: plan back from the last set, each earlier set at least one jump lighter
+    const weights = ideal.slice();
+    for (let i = n - 2; i >= 0; i--) weights[i] = Math.min(weights[i], weights[i + 1] - step);
+    let easyStart = false;
+    if (weights[0] < step){ // not enough room to step down every set: start at the smallest jump and step up
+      for (let i = 0; i < n; i++) weights[i] = Math.max(step, i ? weights[i - 1] + step : step);
+    }
+    easyStart = weights.some((w, i) => w < ideal[i]);
     const db = ((meta(ex) || {}).equip === "Dumbbell") || /dumbbell/i.test(ex.name);
     const when = fmtDate(src.date).replace(/^\w+, /, "");
     const srcLabel = `guessed from your ${from ? esc(from) + " " : ""}${src.w} × ${src.r}${from ? ", rough conversion" : ""}`;
-    return { kind:"guess", srcLabel, text:`<b>Weights guessed from your ${from ? esc(from) + " " : ""}${src.w} × ${src.r} on ${when}${from ? " (rough conversion)" : ""}.</b> Each set should end with about 2 reps left, and the last with 1.${repeats ? ` ${db ? "Dumbbells go" : "Weights go"} up by ${step}, so some sets repeat a weight.` : ""} If a set flies by, go up next set.`, weights, targets: null };
+    return { kind:"guess", srcLabel, text:`<b>Weights guessed from your ${from ? esc(from) + " " : ""}${src.w} × ${src.r} on ${when}${from ? " (rough conversion)" : ""}.</b> Weight goes up every set.${easyStart ? ` With ${step}-lb ${db ? "dumbbell " : ""}jumps the early sets will feel easy; the last two are the hard ones (about 1–2 reps left).` : " Each set should end with about 2 reps left, and the last with 1."} If a set flies by, go up next set. `, weights, targets: null };
   }
   function suggestBase(ex){
     const past = pastFor(ex.id, date);

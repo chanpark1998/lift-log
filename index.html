@@ -97,6 +97,16 @@ h1{font-family:var(--display);font-size:2rem;letter-spacing:.02em;margin:0;text-
 .hint b{font-weight:600}
 .hint.up{border-left:3px solid var(--good)}
 .hint.hold{border-left:3px solid var(--accent)}
+.hint.guess{border-left:3px solid var(--accent)}
+.pyrmode{display:flex;flex-direction:column;gap:6px}
+.pseg{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.pseg button{width:100%;border:0;background:transparent;padding:8px 0;font-size:.85rem;font-weight:600;color:var(--muted)}
+.pseg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+#edPyr{flex-wrap:wrap}
+#edPyr small{font-weight:400;opacity:.8;margin-left:4px}
+.gpre{display:grid;grid-template-columns:repeat(auto-fit,minmax(48px,1fr));gap:4px}
+.gpre div{background:var(--soft);border-radius:8px;padding:5px 0;text-align:center;font-size:.75rem;color:var(--muted)}
+.gpre b{display:block;font-size:.95rem;color:var(--accent)}
 .hint.deload{border-left:3px solid var(--warn)}
 .hint.first{border-left:3px solid var(--muted)}
 .last{font-size:.78rem;color:var(--muted)}
@@ -445,8 +455,14 @@ details.why{margin:4px 0;font-size:.84rem}details.why summary{cursor:pointer;col
     <div class="chips" id="edChips" role="group" aria-label="Filter by muscle"></div>
     <div class="picklist" id="edList"></div>
     <p class="picked" id="edPicked"></p>
+    <div class="pyrmode">
+      <span class="sub">How sets work</span>
+      <div class="pseg" id="edMode" role="group" aria-label="How sets work"><button type="button" data-m="straight">Straight sets</button><button type="button" data-m="pyramid">Pyramid</button></div>
+      <div class="chips" id="edPyr" role="group" aria-label="Pyramid patterns"></div>
+      <div id="edGuess"></div>
+    </div>
     <div class="row2">
-      <label for="edReps">Sets × reps<input type="text" id="edReps" placeholder="3x5, 3x8-12 or 20,15,12,10,8"></label>
+      <label for="edReps"><span id="edRepsLbl">Sets × reps</span><input type="text" id="edReps" placeholder="3x5, 3x8-12 or 20,15,12,10,8"></label>
       <label for="edRest">Rest after it (sec)<input type="number" id="edRest" inputmode="numeric" min="0" max="900"></label>
     </div>
     <div class="chips" id="edRestChips" role="group" aria-label="Quick rest times"></div>
@@ -1616,7 +1632,7 @@ details.why{margin:4px 0;font-size:.84rem}details.why summary{cursor:pointer;col
         { n:"Barbell Curl", reps:[10,10,10], rest:120, note:"Focus on getting stronger here." },
         { n:"Bar Tricep Pushdown", id:"pushdown", reps:[10,10,10], rest:120, note:"Rope or bar handle. Full contraction, and get stronger over time." } ]},
       { id:"cs_bb", name:"Bodybuilding Day", weekday:3, ex:[
-        { n:"Incline Barbell Bench Press", id:"incline", reps:[20,15,12,10,8], rest:150, pyramid:true, note:"Pyramid: add weight each set. Each set is tracked on its own. Feel the burn!" },
+        { n:"Incline Dumbbell Bench Press", reps:[20,15,12,10,8], rest:150, pyramid:true, note:"Pyramid: add weight each set when the dumbbells allow. Each set is tracked on its own. Feel the burn!" },
         { n:"Lat Pulldown", id:"pulldown", reps:[12,12,12], rest:90 },
         { n:"Machine Row (single-arm, chest-supported)", id:"mrow", reps:[15,15,15], rest:90 },
         { n:"Dumbbell Fly", reps:[15,15,15], rest:75 },
@@ -2943,6 +2959,8 @@ details.why{margin:4px 0;font-size:.84rem}details.why summary{cursor:pointer;col
     const out = [];
     (program ? program.days : []).forEach(d => d.exercises.forEach(e => out.push(e)));
     sessions.forEach(s => { Object.values(s.mods || {}).forEach(e => out.push(e)); (s.extra || []).forEach(e => out.push(e)); });
+    ((typeof plan !== "undefined" && plan && plan.saved) || []).forEach(sp => ((sp.program && sp.program.days) || []).forEach(d => (d.exercises || []).forEach(e => out.push(e))));
+    sessions.forEach(s => Object.entries(s.exInfo || {}).forEach(([id, v]) => { if (v && v.name) out.push({ id, name: v.name }); }));
     return out;
   }
   function idForName(name){
@@ -3005,12 +3023,59 @@ details.why{margin:4px 0;font-size:.84rem}details.why summary{cursor:pointer;col
     return b ? b + (+w || 0) : null;
   }
   function wl(w, ex){ if (!ex.bw || w === "" || w == null) return w; w = +w; return w > 0 ? `+${w} lb` : w < 0 ? `${-w} lb assist` : "bodyweight"; }
+  // Estimated max from recent sets (Epley), used to guess pyramid weights
+  function bestE1(id){
+    let best = null;
+    pastFor(id, date).slice(0, 4).forEach(s => (s.sets[id] || []).forEach(x => {
+      if (!x || !x.done || x.drop) return;
+      const w = num(x.w), r = num(x.r);
+      if (!(w > 0) || !(r >= 3 && r <= 15)) return; // estimates get shaky past ~15 reps
+      const e = w * (1 + r / 30);
+      if (!best || e > best.e) best = { e, w, r, date: s.date };
+    }));
+    return best;
+  }
+  // Guess every pyramid set from what you've lifted on this exercise in any rep scheme
+  // (or the barbell/dumbbell version of it): about 2 reps left on each set, 1 on the last,
+  // a little off for fatigue from the earlier sets, rounded to real plate/dumbbell jumps.
+  function pyramidGuess(ex){
+    if (ex.bw || !ex.reps || ex.reps.length < 2) return null;
+    let src = bestE1(ex.id), conv = 1, from = null;
+    if (!src){
+      const n = norm(ex.name), isDb = /dumbbell/.test(n), isBb = /barbell/.test(n);
+      const alt = isDb ? ex.name.replace(/Dumbbell/i, "Barbell") : isBb ? ex.name.replace(/Barbell/i, "Dumbbell") : null;
+      const other = alt && allExercises().find(e => norm(e.name) === norm(alt));
+      if (other){ src = bestE1(other.id); if (src){ conv = isDb ? 0.41 : 2.4; from = other.name; } }
+    }
+    if (!src) return null;
+    const e1 = src.e * conv, step = ex.inc || 5, n = ex.reps.length;
+    let prev = 0, repeats = false;
+    const weights = ex.reps.map((r, i) => {
+      const rir = i === n - 1 ? 1 : 2, E = e1 * (1 - 0.02 * i); // max after fatigue from earlier sets
+      const exact = E / (1 + (r + rir) / 30);
+      let w = Math.round(exact / step) * step;
+      // rounding up must not eat more than 1 of the planned spare reps, else round down
+      if (w > exact && 30 * (E / w - 1) - r < rir - 1) w = Math.floor(exact / step) * step;
+      w = Math.max(step, w);
+      if (w <= prev){ repeats = true; w = prev; }
+      prev = w; return w;
+    });
+    const db = ((meta(ex) || {}).equip === "Dumbbell") || /dumbbell/i.test(ex.name);
+    const when = fmtDate(src.date).replace(/^\w+, /, "");
+    const srcLabel = `guessed from your ${from ? esc(from) + " " : ""}${src.w} × ${src.r}${from ? ", rough conversion" : ""}`;
+    return { kind:"guess", srcLabel, text:`<b>Weights guessed from your ${from ? esc(from) + " " : ""}${src.w} × ${src.r} on ${when}${from ? " (rough conversion)" : ""}.</b> Each set should end with about 2 reps left, and the last with 1.${repeats ? ` ${db ? "Dumbbells go" : "Weights go"} up by ${step}, so some sets repeat a weight.` : ""} If a set flies by, go up next set.`, weights, targets: null };
+  }
   function suggestBase(ex){
     const past = pastFor(ex.id, date);
     const inc = ex.inc || 5;
+    if (!past.length && ex.pyramid){ const g = pyramidGuess(ex); if (g) return g; }
     if (!past.length) return { kind:"first", text:`<b>First time logging this.</b> Start light: pick a weight you could do for ${ex.reps[0]} with 2–3 reps left in the tank.`, weights: ex.reps.map(() => ""), targets: ex.top ? ex.reps.slice() : null };
     const last = evalSession(ex, past[0]);
     if (ex.pyramid){
+      // last time wasn't a full pyramid (e.g. straight sets): guess instead of copying set-for-set
+      const done = (last.arr || []).filter(x => x && x.done && !x.drop), ws = done.map(x => num(x.w)).filter(w => w != null);
+      const wasPyramid = done.length >= ex.reps.length && ws.every((w, i) => !i || w >= ws[i - 1]) && new Set(ws).size > 1;
+      if (!wasPyramid){ const g = pyramidGuess(ex); if (g) return g; }
       const weights = ex.reps.map((t,i) => { const s = last.arr[i]; if (!s || num(s.w) == null) return ""; const hit = s.done && (num(s.r) ?? 0) >= t; return r25(num(s.w) + (hit ? inc : 0)); });
       const ups = ex.reps.filter((t,i) => { const s = last.arr[i]; return s && s.done && (num(s.r) ?? 0) >= t; }).length;
       return { kind: ups ? "up" : "hold", text: ups ? `<b>Add ${inc} lb</b> on the ${ups} set${ups>1?"s":""} you completed last time. Keep the rest the same.` : `<b>Repeat last time's weights</b> and aim to hit every rep.`, weights };
@@ -3211,6 +3276,7 @@ details.why{margin:4px 0;font-size:.84rem}details.why summary{cursor:pointer;col
     $("edInc").value = src.inc ?? f.inc ?? 5;
     $("edPurpose").value = src.purpose || f.purpose || "";
     $("edBw").checked = !!(src.bw ?? f.bw); $("edMain").checked = !!(src.main ?? f.main);
+    setTimeout(syncPyr, 0);
   }
   function pick(item){
     editing.picked = { name: item.name, custom: !!item.custom };
@@ -3285,6 +3351,42 @@ details.why{margin:4px 0;font-size:.84rem}details.why summary{cursor:pointer;col
     $("editor").classList.add("on");
   }
   $("edName").addEventListener("input", () => { if (editing){ if (editing.picked && norm($("edName").value) !== norm(editing.picked.name)) editing.picked = null; renderPickList(); } });
+  // Straight sets vs pyramid in the editor
+  const PYR = [[20,15,12,10,8],[15,12,10,8],[12,10,8,6],[10,8,6]];
+  function syncPyr(){
+    if (!editing) return;
+    const reps = parseReps($("edReps").value) || [];
+    const pyr = reps.length > 1 && !reps.every(r => r === reps[0]);
+    [...$("edMode").children].forEach(b => b.setAttribute("aria-pressed", String((b.dataset.m === "pyramid") === pyr)));
+    $("edRepsLbl").textContent = pyr ? "Reps per set" : "Sets × reps";
+    $("edPyr").style.display = pyr ? "flex" : "none";
+    if (pyr){
+      const key = reps.join(",");
+      $("edPyr").innerHTML = PYR.map(p => `<button type="button" class="chip" data-p="${p.join(",")}" aria-pressed="${p.join(",") === key}">${p[0]}→${p[p.length - 1]}<small>${p.length} sets</small></button>`).join("") +
+        `<button type="button" class="chip" data-p="" aria-pressed="${!PYR.some(p => p.join(",") === key)}">Custom</button>`;
+      [...$("edPyr").children].forEach(b => b.onclick = () => {
+        if (b.dataset.p) $("edReps").value = b.dataset.p.split(",").join(", ");
+        else { $("edReps").focus(); $("edReps").select(); }
+        syncPyr();
+      });
+    }
+    let g = null;
+    if (pyr){
+      const name = $("edName").value.trim() || (editing.ex ? editing.ex.name : "");
+      const known = editing.ex && norm(editing.ex.name) === norm(name) ? editing.ex : allExercises().find(e => norm(e.name) === norm(name));
+      if (known) g = pyramidGuess(Object.assign({}, known, { reps, inc: num($("edInc").value) || known.inc || 5, bw: $("edBw").checked }));
+    }
+    $("edGuess").innerHTML = g ? `<span class="sub">First-time weights (${g.srcLabel})</span><div class="gpre">${reps.map((r, i) => `<div>×${r}<b>${g.weights[i]}</b></div>`).join("")}</div><span class="sub">After your first pyramid, each set goes up on its own once you hit its reps.</span>` : "";
+  }
+  $("edMode").addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b || !editing) return;
+    const reps = parseReps($("edReps").value) || [10,10,10], pyr = reps.length > 1 && !reps.every(r => r === reps[0]);
+    if (b.dataset.m === "pyramid" && !pyr) $("edReps").value = "20, 15, 12, 10, 8";
+    if (b.dataset.m === "straight" && pyr) $("edReps").value = `${Math.min(reps.length, 4)}x${reps[Math.floor(reps.length / 2)]}`;
+    syncPyr();
+  });
+  $("edReps").addEventListener("input", syncPyr);
+  $("edInc").addEventListener("input", syncPyr);
   function closeEditor(){ $("editor").classList.remove("on"); editing = null; }
   $("edCancel").onclick = closeEditor;
   $("editor").addEventListener("click", e => { if (e.target === $("editor")) closeEditor(); });
@@ -3348,7 +3450,8 @@ details.why{margin:4px 0;font-size:.84rem}details.why summary{cursor:pointer;col
       arr = logged ? cur.sets[old.id] : null;
       delete cur.sets[old.id];
     }
-    if (!Array.isArray(arr)) arr = freshSets(ex);
+    // nothing done yet: start from fresh suggestions for the new sets and reps
+    if (!Array.isArray(arr) || !arr.some(x => x && x.done)) arr = freshSets(ex);
     const base = mainSets(arr), drops = arr.filter(x => x.drop);
     while (base.length < reps.length){ const l = base[base.length-1]; base.push({ w: l ? l.w : "", r:"", done:false }); }
     while (base.length > reps.length && !base[base.length-1].done) base.pop();
@@ -3830,6 +3933,15 @@ details.why{margin:4px 0;font-size:.84rem}details.why summary{cursor:pointer;col
     program = s && s.program && Array.isArray(s.program.days) ? s.program : DEFAULT_PROGRAM;
     sessions = s && s.sessions ? Object.values(s.sessions) : [];
     plan = s && s.plan ? s.plan : null; ensurePlan();
+    if (program.name === "Chan Strength and Hypertrophy" && !plan.inclineDb){
+      program.days.forEach(d => d.exercises.forEach((e, i) => {
+        if (e.id === "incline" && e.name === "Incline Barbell Bench Press" && e.pyramid){
+          const nx = exFromTemplate({ name:"Incline Dumbbell Bench Press", sets:e.reps.length, reps:e.reps[0] });
+          d.exercises[i] = Object.assign({}, e, { id: nx.id, name: "Incline Dumbbell Bench Press", inc: nx.inc, note: "Pyramid: add weight each set when the dumbbells allow. Each set is tracked on its own. Feel the burn!" });
+        }
+      }));
+      plan.inclineDb = true; writeStore();
+    }
     if (!s || !s.plan) writeStore();
     try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch(e){}
     selectDate(today());

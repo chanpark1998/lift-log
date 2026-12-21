@@ -1677,8 +1677,8 @@ details.why{margin:4px 0;font-size:.84rem}details.why summary{cursor:pointer;col
   function switchProgram(i, picked){
     const target = plan.saved[i]; if (!target) return;
     plan.saved.splice(i, 1);
-    const sched = picked || target.assign && Object.keys(target.assign).length && target.program.days.some(d => Object.values(target.assign).includes(d.id))
-      ? { assign: target.assign, rest: target.rest || [] } : null;
+    const sched = picked || (target.assign && Object.keys(target.assign).length && target.program.days.some(d => Object.values(target.assign).includes(d.id))
+      ? { assign: target.assign, rest: target.rest || [] } : null);
     adoptProgram(target.program, target.name, sched);
   }
   function exCount(prog){ return prog.days.reduce((a, d) => a + d.exercises.length, 0); }
@@ -1733,9 +1733,9 @@ details.why{margin:4px 0;font-size:.84rem}details.why summary{cursor:pointer;col
   function programFromFile(d){
     const p = d && (d.program || d);
     if (!p || !Array.isArray(p.days) || !p.days.length) throw new Error("bad");
-    const taken = new Set();
     const days = p.days.map((dd, i) => {
       if (!dd || !Array.isArray(dd.exercises)) throw new Error("bad");
+      const taken = new Set(); // the same exercise on different days shares one history
       return { id: dd.id || "f" + Date.now().toString(36) + i, name: dd.name || `Day ${i + 1}`, ...(Number.isInteger(dd.weekday) ? { weekday: dd.weekday } : {}),
         exercises: dd.exercises.map((x, k) => {
           if (!x || !x.name || !Array.isArray(x.reps) || !x.reps.length) throw new Error("bad");
@@ -3799,14 +3799,26 @@ details.why{margin:4px 0;font-size:.84rem}details.why summary{cursor:pointer;col
     });
     return rows;
   }
+  // Pull the sheet's backup and merge it in, so a push can't overwrite workouts this phone doesn't have
+  async function pullMerge(){
+    const res = await fetch(settings.sheetUrl + (settings.sheetUrl.includes("?") ? "&" : "?") + "action=restore");
+    const d = await res.json();
+    if (d && Array.isArray(d.sessions)) importData(d, { quiet: true });
+    settings.sheetSessions = sessions.filter(sessionHasWork).length; saveSettings();
+  }
   async function syncSheet(silent){
     if (!settings.sheetUrl){ if (!silent) openSetup(); return false; }
+    // always merge what's in the sheet first, so a push can never drop workouts this phone doesn't have.
+    // If the sheet can't be read, send nothing.
+    try { await pullMerge(); }
+    catch(e){ if (!silent) toast("Couldn't check the sheet first, so nothing was sent. Try again."); return false; }
     try {
       const runs = sessions.filter(s => runDone(s)).sort((a,b) => a.date.localeCompare(b.date)).map(s => { const r = s.run, secs = parseDur(r.time), mi = num(r.dist); return [s.date, mi ?? "", r.time || "", secs && mi ? fmtPace(secs, mi).replace(" /mi","") : "", num(r.hr) ?? "", num(r.temp) ?? "", (BREATH.find(b => b[0] === r.breath) || ["",""])[1], r.note || ""]; });
       const bwRows = Object.keys(plan.bw || {}).sort().map(d => { const t = bwTrend(d); return [d, plan.bw[d], t.cur != null ? Math.round(t.cur * 10) / 10 : "", t.rate != null ? Math.round(t.rate * 100) / 100 : "", phaseOf() ? PHASES[plan.phase.goal].label : ""]; });
       const body = JSON.stringify({ rows: sheetRows(), runs, program: programRows(), goals: goalRows(), bodyweight: bwRows, backup: JSON.parse(backupText()) });
       await fetch(settings.sheetUrl, { method:"POST", mode:"no-cors", headers:{ "Content-Type":"text/plain;charset=utf-8" },
         body, keepalive: !!silent && body.length < 60000 });
+      settings.sheetSessions = sessions.filter(sessionHasWork).length; saveSettings();
       markBackedUp("sheet"); if (!silent) toast("Synced to your Google Sheet");
       return true;
     } catch(e){ if (!silent) toast("Sync failed. Check your connection."); return false; }
@@ -3819,16 +3831,38 @@ details.why{margin:4px 0;font-size:.84rem}details.why summary{cursor:pointer;col
       importData(d);
     } catch(e){ toast("Couldn't read a backup from the sheet"); }
   }
-  function importData(d){
+  // Merge a backup into this phone. Workouts are combined (newest copy of each wins).
+  // On a fresh phone the backup's program and plan come along; otherwise your current program stays,
+  // and the backup's program is kept under Programs so nothing is lost.
+  function importData(d, opts){
+    opts = opts || {};
     if (!d || !Array.isArray(d.sessions)) throw new Error("bad");
+    const fresh = !sessions.some(sessionHasWork) && JSON.stringify(program) === JSON.stringify(DEFAULT_PROGRAM);
+    const before = sessions.length;
     const map = Object.fromEntries(sessions.map(s => [s.id, s]));
     d.sessions.forEach(s => { if (s && s.id && s.sets && (!map[s.id] || (s.updatedAt || "") >= (map[s.id].updatedAt || ""))) map[s.id] = s; });
     sessions = Object.values(map);
-    if (d.program && Array.isArray(d.program.days)) program = d.program;
-    if (d.plan && typeof d.plan === "object") plan = d.plan;
-    ensurePlan();
-    writeStore(); cur = null; selectDate(today());
-    toast("Restored " + d.sessions.length + " sessions");
+    const added = sessions.length - before;
+    if (fresh){
+      if (d.program && Array.isArray(d.program.days)) program = d.program;
+      if (d.plan && typeof d.plan === "object") plan = d.plan;
+      ensurePlan();
+    } else {
+      const bp = d.plan && typeof d.plan === "object" ? d.plan : {};
+      const names = new Set([program.name, ...plan.saved.map(x => x.name)]);
+      if (d.program && Array.isArray(d.program.days) && JSON.stringify(d.program.days) !== JSON.stringify(program.days) &&
+          !plan.saved.some(x => JSON.stringify(x.program.days) === JSON.stringify(d.program.days))){
+        let nm = d.program.name || "Program from backup"; if (names.has(nm)) nm += " (backup)";
+        plan.saved.push({ name: nm, program: d.program, savedAt: today(), assign: bp.assign, rest: bp.rest });
+      }
+      (bp.saved || []).forEach(x => { if (x && x.program && !plan.saved.some(y => JSON.stringify(y.program.days) === JSON.stringify(x.program.days))) plan.saved.push(x); });
+      plan.bw = Object.assign({}, bp.bw || {}, plan.bw || {});
+      if ((!plan.goals || !Object.keys(plan.goals).length) && bp.goals) plan.goals = bp.goals;
+    }
+    writeStore();
+    if (!opts.quiet || added){ cur = null; selectDate(today()); }
+    if (!opts.quiet) toast(added ? `Restored ${added} workout${added === 1 ? "" : "s"}. Your current program is unchanged.` : "Nothing new in the backup");
+    return added;
   }
   function renderBackup(){
     const has = sessions.some(sessionHasWork);

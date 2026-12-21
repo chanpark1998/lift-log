@@ -2960,7 +2960,11 @@ details.why{margin:4px 0;font-size:.84rem}details.why summary{cursor:pointer;col
     (program ? program.days : []).forEach(d => d.exercises.forEach(e => out.push(e)));
     sessions.forEach(s => { Object.values(s.mods || {}).forEach(e => out.push(e)); (s.extra || []).forEach(e => out.push(e)); });
     ((typeof plan !== "undefined" && plan && plan.saved) || []).forEach(sp => ((sp.program && sp.program.days) || []).forEach(d => (d.exercises || []).forEach(e => out.push(e))));
-    sessions.forEach(s => Object.entries(s.exInfo || {}).forEach(([id, v]) => { if (v && v.name) out.push({ id, name: v.name }); }));
+    // names from past workouts (exercises you no longer do), so their history still links up
+    const have = new Set(out.map(e => e.id));
+    sessions.forEach(s => Object.entries(s.exInfo || {}).forEach(([id, v]) => {
+      if (v && v.name && !have.has(id)){ have.add(id); out.push({ id, name: v.name, reps: [], rest: 90, inc: 5, fromHistory: true }); }
+    }));
     return out;
   }
   function idForName(name){
@@ -3792,7 +3796,7 @@ details.why{margin:4px 0;font-size:.84rem}details.why summary{cursor:pointer;col
         let n = 0;
         s.sets[id].forEach((x, i) => {
           if (!x || !x.done) return;
-          const w = num(x.w) ?? 0, r = num(x.r) ?? 0, t = num(x.t) ?? (ex.reps[i] ?? "");
+          const w = num(x.w) ?? 0, r = num(x.r) ?? 0, t = num(x.t) ?? ((ex.reps || [])[i] ?? "");
           rows.push([s.date, d ? d.name : s.dayId, name, x.drop ? "" : ++n, x.drop ? (x.kind || "drop") : "work", w, r, t, w && r ? Math.round(e1(w, r)) : ""]);
         });
       });

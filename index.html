@@ -603,7 +603,7 @@ details.opening[open]>:not(summary){animation:rise .22s ease}
         <button id="btnCopy">Copy for Claude</button>
         <input type="file" id="fileIn" accept="application/json,.json" style="display:none">
       </div>
-      <p class="sub" id="appVer">App version v56</p>
+      <p class="sub" id="appVer">App version v57</p>
     </div>
   </section>
 </div>
@@ -833,6 +833,13 @@ details.opening[open]>:not(summary){animation:rise .22s ease}
     B("Hanging Leg Raise","Core","Bodyweight","bw","lower abs and hip flexors",{ reps:[12,12,12] }),
     B("Ab Wheel Rollout","Core","Bodyweight","bw","abs, anti-extension",{ reps:[10,10,10] }),
     B("Decline Sit-up","Core","Bodyweight","bw","abs",{ reps:[15,15,15] }),
+    B("Cross-Body Lat Pull-Around","Back","Cable","iso","lat stretch and width, one arm at a time"),
+    B("Cable Paused Shrug-In","Back","Cable","iso","upper traps"),
+    B("Roman Chair Leg Raise","Core","Bodyweight","bw","lower abs"),
+    B("Hammer Preacher Curl","Biceps","Dumbbell","iso","brachialis and biceps"),
+    B("Inverse DB Zottman Curl","Biceps","Dumbbell","iso","biceps and forearms"),
+    B("Cable Triceps Kickback","Triceps","Cable","small","triceps lockout"),
+    B("Sissy Squat","Quads","Bodyweight","bw","quads in a deep stretch"),
     B("Pallof Press","Core","Cable","small","obliques, anti-rotation",{ reps:[12,12,12] })
   ];
   const MUSCLES = ["Chest","Back","Front Delts","Side Delts","Rear Delts","Biceps","Triceps","Quads","Hamstrings","Glutes","Adductors","Calves","Core"];
@@ -1843,7 +1850,79 @@ details.opening[open]>:not(summary){animation:rise .22s ease}
         { n:"Seated Dumbbell Rear Delt Fly", id:"reardelt", reps:[12,12,12], rest:60 },
         { n:"Cable Upright Row", id:"uprow", reps:[15,15,15], rest:90 },
         { n:"Preacher Curl", id:"preacher_s", reps:[10,10,10], rest:90 },
-        { n:"Seated Cable Overhead Tricep Extension", id:"ohtri", reps:[10,10,10], rest:120, note:"Go heavy if you can!" } ]} ]}
+        { n:"Seated Cable Overhead Tricep Extension", id:"ohtri", reps:[10,10,10], rest:120, note:"Go heavy if you can!" } ]} ]},
+    // Jeff Nippard's Pure Bodybuilding Program, block 1 week 3 (the first full-intensity week). Weak-point slots are left for you to add.
+    { name: "Pure Bodybuilding: Upper/Lower (Jeff Nippard)", days: [
+      { id:"pbul_0", name:"Upper 1", weekday:1, ex:[
+        {"n": "Cable Lateral Raise", "rest": 90, "reps": [10, 10, 10], "top": 12, "note": "Ankle cuff on the wrist, cable running behind your back. Last set: myo-reps. After the first set to failure, rest a few breaths, then do mini-sets of 3–5 reps. Early sets 0–1 rep left, last set to failure.", "info": "Program version: Cuffed Behind-The-Back Lateral Raise. Swaps: Cross-Body Cable Y-Raise or DB Lateral Raise."},
+        {"n": "Cross-Body Lat Pull-Around", "rest": 150, "reps": [10, 10, 10], "top": 12, "note": "Last set: do every rep as a partial in the stretched half of the movement. Early sets about 1 rep left, last set to failure.", "info": "Swaps: Half-Kneeling 1-Arm Lat Pulldown or Neutral-Grip Pullup."},
+        {"n": "Smith Machine Incline Press", "rest": 150, "reps": [8, 8, 8, 8], "top": 10, "note": "Low incline, about 15°. After the last set: hold a chest stretch for 30 seconds. Early sets 1–2 reps left, last set 0–1 rep left.", "info": "Program version: Low Incline Smith Machine Press. Swaps: Low Incline Machine Press or Low Incline DB Press."},
+        {"n": "Chest-Supported Machine Row", "rest": 150, "reps": [8, 8, 8], "top": 10, "note": "Last set: do every rep as a partial in the stretched half of the movement. Early sets about 1 rep left, last set to failure.", "info": "Swaps: Chest-Supported T-Bar Row or Helms Row."},
+        {"n": "Seated Cable Overhead Tricep Extension", "rest": 150, "reps": [8, 8], "top": 10, "note": "Use a straight bar. Last set: drop the weight about 25% right after failure and keep going. Early sets 0–1 rep left, last set to failure.", "info": "Program version: Overhead Cable Triceps Extension (Bar). Swaps: Overhead Cable Triceps Extension (Rope) or DB Skull Crusher."},
+        {"n": "Straight-Arm Pulldown", "rest": 90, "reps": [12, 12, 12], "top": 15, "note": "Straight bar, leaning forward (the \"lat prayer\"). Last set: do every rep as a partial in the stretched half of the movement. Early sets 0–1 rep left, last set to failure.", "info": "Program version: Straight-Bar Lat Prayer. Swaps: Machine Lat Pullover or DB Lat Pullover."},
+        {"n": "Pec Deck Fly", "rest": 90, "reps": [12, 12, 12], "top": 15, "note": "Every set: alternate a full rep with a half rep in the stretched half. Early sets 1–2 reps left, last set to failure.", "info": "Program version: Pec Deck (w/ Integrated Partials). Swaps: Bent-Over Cable Pec Flye (w/ Integrated Partials) or DB Flye (w/ Integrated Partials)."} ]},
+      { id:"pbul_1", name:"Lower 1", weekday:2, ex:[
+        {"n": "Seated Leg Curl", "rest": 150, "reps": [8, 8, 8], "top": 10, "note": "Early sets about 1 rep left, last set to failure.", "info": "Swaps: Lying Leg Curl or Nordic Ham Curl."},
+        {"n": "Hip Adduction Machine", "rest": 90, "reps": [10, 10, 10], "top": 12, "note": "Early sets about 1 rep left, last set to failure.", "info": "Program version: Machine Hip Adduction. Swaps: Cable Hip Adduction or Copenhagen Hip Adduction."},
+        {"n": "Hack Squat", "rest": 240, "reps": [4, 6, 8], "note": "Heaviest set first: 4 reps, then lighter for 6 and 8. All sets about 1 rep left.", "info": "Swaps: Machine Squat or Front Squat."},
+        {"n": "Leg Extension", "rest": 90, "reps": [10, 10, 10], "top": 12, "note": "Last set: do every rep as a partial in the stretched half of the movement. Early sets about 1 rep left, last set to failure.", "info": "Swaps: DB Step-Up or Reverse Nordic."},
+        {"n": "Calf Raise on Leg Press", "rest": 90, "reps": [12, 12, 12], "top": 15, "note": "After the last set: hold a calf stretch for 30 seconds. Early sets 0–1 rep left, last set to failure.", "info": "Program version: Leg Press Calf Press. Swaps: Donkey Calf Raise or Seated Calf Raise."} ]},
+      { id:"pbul_2", name:"Upper 2", weekday:4, ex:[
+        {"n": "Seated Cable Row", "rest": 90, "reps": [10, 10, 10], "top": 12, "note": "Overhand grip, full stretch forward. Early sets about 1 rep left, last set to failure.", "info": "Program version: Super-ROM Overhand Cable Row. Swaps: Overhand Machine Row or Arm-Out Single-Arm DB Row."},
+        {"n": "Seated Machine Shoulder Press", "rest": 90, "reps": [10, 10, 10], "top": 12, "note": "Last set: drop the weight about 25% right after failure and keep going. Early sets about 1 rep left, last set to failure.", "info": "Program version: Machine Shoulder Press. Swaps: Cable Shoulder Press or Seated DB Shoulder Press."},
+        {"n": "Assisted Pull-Up", "rest": 150, "reps": [8, 8, 8], "top": 10, "note": "Last set: do every rep as a partial in the stretched half of the movement. Early sets about 1 rep left, last set to failure.", "info": "Swaps: Lat Pulldown or Machine Pulldown."},
+        {"n": "Assisted Dip", "rest": 150, "reps": [8, 8, 8], "top": 10, "note": "Pause at the bottom of each rep. Early sets 1–2 reps left, last set to failure.", "info": "Program version: Paused Assisted Dip. Swaps: Decline Machine Chest Press or Decline Barbell Press."},
+        {"n": "Inverse DB Zottman Curl", "rest": 90, "reps": [10, 10], "top": 12, "note": "Early sets 0–1 rep left, last set to failure.", "info": "Swaps: Slow-Eccentric DB Curl or Hammer Curl."},
+        {"n": "Dumbbell Lateral Raise", "rest": 45, "reps": [12, 12, 12], "top": 15, "note": "Full range: raise past shoulder height. Early sets 0–1 rep left, last set to failure.", "info": "Program version: Super-ROM DB Lateral Raise. Swaps: Cable Upright Row or DB Lateral Raise."},
+        {"n": "Cable Rear Delt Fly", "rest": 90, "reps": [12, 12, 12], "note": "Every set: about 5 reps, then 4 in an easier position, then 3 or more in the easiest one. Early sets 0–1 rep left, last set to failure.", "info": "Program version: Cable Reverse Flye (Mechanical Dropset). Swaps: Reverse Pec Deck or Bent-Over Reverse DB Flye."} ]},
+      { id:"pbul_3", name:"Lower 2", weekday:5, ex:[
+        {"n": "Prone Machine Hamstring Curl", "rest": 90, "reps": [8, 8, 8], "top": 10, "note": "Lying leg curl. Last set: do every rep as a partial in the stretched half of the movement. Early sets about 1 rep left, last set to failure.", "info": "Program version: Lying Leg Curl. Swaps: Seated Leg Curl or Nordic Ham Curl."},
+        {"n": "Leg Press", "rest": 90, "reps": [8, 8, 8], "note": "All sets 1–2 reps left.", "info": "Swaps: Belt Squat or High-Bar Back Squat."},
+        {"n": "Romanian Deadlift", "rest": 210, "reps": [8, 8], "note": "Pause at the bottom of each rep. Early sets 3–4 reps left, last set 2–3 reps left.", "info": "Program version: Paused Barbell RDL. Swaps: Paused DB RDL or Glute-Ham Raise."},
+        {"n": "Hip Adduction Machine", "rest": 0, "reps": [10, 10, 10], "top": 12, "note": "Early sets 0–1 rep left, last set to failure.", "info": "Program version: Machine Hip Adduction. Swaps: Cable Hip Adduction or Copenhagen Hip Adduction.", "ss": true},
+        {"n": "Sissy Squat", "rest": 45, "reps": [10, 10, 10], "top": 12, "note": "All sets 2–3 reps left.", "info": "Swaps: Leg Extension or Goblet Squat."},
+        {"n": "Standing Calf Raise Machine", "rest": 90, "reps": [10, 10, 10], "top": 12, "note": "After the last set: hold a calf stretch for 30 seconds. Early sets 0–1 rep left, last set to failure.", "info": "Program version: Standing Calf Raise. Swaps: Leg Press Calf Press or Donkey Calf Raise."} ]},
+      { id:"pbul_4", name:"Arms & Weak Points", weekday:6, ex:[
+        {"n": "Bayesian Cable Curl", "rest": 90, "reps": [10, 10, 10], "top": 12, "note": "This day also has 1–2 exercises for a weak point you pick (3 sets, plus 2 optional, 8–12 reps). Add them with + Add exercise. Last set: do every rep as a partial in the stretched half of the movement. Early sets 0–1 rep left, last set to failure.", "info": "Swaps: DB Incline Curl or DB Scott Curl."},
+        {"n": "Dumbbell Overhead Tricep Extension", "rest": 90, "reps": [10, 10, 10], "note": "Seated, one dumbbell in both hands. Early sets 0–1 rep left, last set to failure.", "info": "Program version: Seated DB French Press. Swaps: EZ-bar Skull Crusher or DB Skull Crusher."},
+        {"n": "Preacher Curl", "rest": 90, "reps": [12, 12], "top": 15, "note": "Only the bottom two-thirds of each rep, never resting at the top. Early sets 0–1 rep left, last set to failure.", "info": "Program version: Bottom-2/3 Constant Tension Preacher Curl. Swaps: Bottom-2/3 EZ-Bar Curl or Spider Curl."},
+        {"n": "Cable Triceps Kickback", "rest": 90, "reps": [12, 12], "top": 15, "note": "Early sets 0–1 rep left, last set to failure.", "info": "Swaps: Bench Dip or DB Triceps Kickback."},
+        {"n": "Cable Crunch", "rest": 90, "reps": [10, 10, 10], "top": 12, "note": "Early sets 0–1 rep left, last set to failure.", "info": "Swaps: Machine Crunch or Plate-Weighted Crunch."} ]} ]},
+    { name: "Pure Bodybuilding: Full Body (Jeff Nippard)", days: [
+      { id:"pbfb_0", name:"Full Body 1", weekday:1, ex:[
+        {"n": "Cross-Body Lat Pull-Around", "rest": 150, "reps": [10, 10, 10], "top": 12, "note": "Last set: do every rep as a partial in the stretched half of the movement. Early sets about 1 rep left, last set to failure.", "info": "Swaps: Half-Kneeling 1-Arm Lat Pulldown or Neutral-Grip Pullup."},
+        {"n": "Smith Machine Incline Press", "rest": 150, "reps": [8, 8, 8], "top": 10, "note": "Low incline, about 15°. After the last set: hold a chest stretch for 30 seconds. Early sets about 1 rep left, last set to failure.", "info": "Program version: Low Incline Smith Machine Press. Swaps: Low Incline Machine Press or Low Incline DB Press."},
+        {"n": "Hip Adduction Machine", "rest": 90, "reps": [10, 10, 10], "top": 12, "note": "Early sets about 1 rep left, last set to failure.", "info": "Program version: Machine Hip Adduction. Swaps: Cable Hip Adduction or Copenhagen Hip Adduction."},
+        {"n": "Leg Press", "rest": 210, "reps": [8, 8, 8], "note": "After the last set: hold a quad stretch for 30 seconds. All sets 1–2 reps left.", "info": "Swaps: Belt Squat or High-Bar Back Squat."},
+        {"n": "Face Pull", "rest": 90, "reps": [10, 10, 10], "top": 12, "note": "Lying on your back with a rope; pause at the squeeze. Early sets 0–1 rep left, last set to failure.", "info": "Program version: Lying Paused Rope Face Pull. Swaps: Rope Face Pull or Bent-Over Reverse DB Flye."},
+        {"n": "Cable Crunch", "rest": 90, "reps": [10, 10, 10], "top": 12, "note": "Last set: myo-reps. After the first set to failure, rest a few breaths, then do mini-sets of 3–5 reps. Early sets 0–1 rep left, last set to failure.", "info": "Swaps: Machine Crunch or Plate-Weighted Crunch."} ]},
+      { id:"pbfb_1", name:"Full Body 2", weekday:2, ex:[
+        {"n": "Dumbbell Shoulder Press", "rest": 150, "reps": [10, 10, 10], "note": "Seated. Early sets 2–3 reps left, last set 1–2 reps left.", "info": "Program version: Seated DB Shoulder Press. Swaps: Seated Barbell Shoulder Press or Standing DB Arnold Press."},
+        {"n": "Romanian Deadlift", "rest": 210, "reps": [8, 8], "note": "Pause at the bottom of each rep. Early sets about 4 reps left, last set 3–4 reps left.", "info": "Program version: Paused Barbell RDL. Swaps: Paused DB RDL or Glute-Ham Raise."},
+        {"n": "Chest-Supported Machine Row", "rest": 150, "reps": [8, 8, 8], "top": 10, "note": "Last set: do every rep as a partial in the stretched half of the movement. Early sets 2–3 reps left, last set 1–2 reps left.", "info": "Swaps: Chest-Supported T-Bar Row or Helms Row."},
+        {"n": "Hammer Preacher Curl", "rest": 90, "reps": [10, 10, 10], "top": 12, "note": "Early sets 2–3 reps left, last set 1–2 reps left.", "info": "Swaps: Fat-Grip Preacher Curl or Hammer Curl."},
+        {"n": "Cable Lateral Raise", "rest": 90, "reps": [10, 10, 10], "top": 12, "note": "Ankle cuff on the wrist, cable running behind your back. Last set: myo-reps. After the first set to failure, rest a few breaths, then do mini-sets of 3–5 reps. Early sets 1–2 reps left, last set 0–1 rep left.", "info": "Program version: Cuffed Behind-The-Back Lateral Raise. Swaps: Cross-Body Cable Y-Raise or DB Lateral Raise."},
+        {"n": "Seated Cable Overhead Tricep Extension", "rest": 150, "reps": [8, 8], "top": 10, "note": "Use a straight bar. Last set: drop the weight about 25% right after failure and keep going. Early sets 1–2 reps left, last set 0–1 rep left.", "info": "Program version: Overhead Cable Triceps Extension (Bar). Swaps: Overhead Cable Triceps Extension (Rope) or DB Skull Crusher."} ]},
+      { id:"pbfb_2", name:"Full Body 3", weekday:4, ex:[
+        {"n": "Assisted Pull-Up", "rest": 0, "reps": [8, 8, 8, 8], "top": 10, "note": "Last set: do every rep as a partial in the stretched half of the movement. Early sets 1–2 reps left, last set to failure.", "info": "Swaps: Lat Pulldown or Machine Pulldown.", "ss": true},
+        {"n": "Assisted Dip", "rest": 60, "reps": [8, 8, 8, 8], "top": 10, "note": "Pause at the bottom of each rep. Early sets 1–2 reps left, last set to failure.", "info": "Program version: Paused Assisted Dip. Swaps: Decline Machine Chest Press or Decline Barbell Press."},
+        {"n": "Seated Leg Curl", "rest": 0, "reps": [10, 10, 10], "top": 12, "note": "Last set: do every rep as a partial in the stretched half of the movement. Early sets 2–3 reps left, last set 1–2 reps left.", "info": "Swaps: Lying Leg Curl or Nordic Ham Curl.", "ss": true},
+        {"n": "Leg Extension", "rest": 45, "reps": [10, 10, 10], "top": 12, "note": "Last set: do every rep as a partial in the stretched half of the movement. Early sets about 1 rep left, last set to failure.", "info": "Swaps: DB Step-Up or Reverse Nordic."},
+        {"n": "Cable Paused Shrug-In", "rest": 45, "reps": [10, 10, 10], "top": 12, "note": "Early sets 0–1 rep left, last set to failure.", "info": "Swaps: Machine Shrug or DB Shrug."},
+        {"n": "Roman Chair Leg Raise", "rest": 90, "reps": [10, 10, 10], "top": 20, "note": "Early sets 0–1 rep left, last set to failure.", "info": "Swaps: Hanging Leg Raise or Reverse Crunch."} ]},
+      { id:"pbfb_3", name:"Full Body 4", weekday:5, ex:[
+        {"n": "Prone Machine Hamstring Curl", "rest": 90, "reps": [8, 8], "top": 10, "note": "Lying leg curl. Early sets 2–3 reps left, last set 1–2 reps left.", "info": "Program version: Lying Leg Curl. Swaps: Seated Leg Curl or Nordic Ham Curl."},
+        {"n": "Hack Squat", "rest": 240, "reps": [4, 6, 8], "note": "Heaviest set first: 4 reps, then lighter for 6 and 8. All sets about 1 rep left.", "info": "Swaps: Machine Squat or Front Squat."},
+        {"n": "Cable Chest Fly", "rest": 45, "reps": [10, 10, 10], "top": 12, "note": "Bent over at the hips. Early sets 0–1 rep left, last set to failure.", "info": "Program version: Bent-Over Cable Pec Flye. Swaps: Pec Deck or DB Flye."},
+        {"n": "Close-Grip Lat Pulldown", "rest": 150, "reps": [12, 12], "top": 15, "note": "Neutral (palms-facing) grip. Last set: do every rep as a partial in the stretched half of the movement. All sets to failure.", "info": "Program version: Neutral-Grip Lat Pulldown. Swaps: Neutral-Grip Pull-Up or Machine Pulldown."},
+        {"n": "Calf Raise on Leg Press", "rest": 90, "reps": [10, 10, 10], "top": 12, "note": "After the last set: hold a calf stretch for 30 seconds. Early sets 0–1 rep left, last set to failure.", "info": "Program version: Leg Press Calf Press. Swaps: Donkey Calf Raise or Seated Calf Raise."},
+        {"n": "Cable Rear Delt Fly", "rest": 90, "reps": [12, 12, 12], "note": "Every set: about 5 reps, then 4 in an easier position, then 3 or more in the easiest one. Early sets 0–1 rep left, last set to failure.", "info": "Program version: Cable Reverse Flye (Mechanical Dropset). Swaps: Reverse Pec Deck or Bent-Over Reverse DB Flye."} ]},
+      { id:"pbfb_4", name:"Arms & Weak Points", weekday:6, ex:[
+        {"n": "Bayesian Cable Curl", "rest": 90, "reps": [10, 10, 10], "top": 12, "note": "This day also has 1–2 exercises for a weak point you pick (3 sets, plus 2 optional, 8–12 reps). Add them with + Add exercise. Early sets 0–1 rep left, last set to failure.", "info": "Swaps: DB Incline Curl or DB Scott Curl."},
+        {"n": "Bar Tricep Pushdown", "rest": 90, "reps": [8, 8, 8], "note": "Last set: drop the weight about 25% right after failure and keep going. Early sets 0–1 rep left, last set to failure.", "info": "Program version: Triceps Pressdown (Bar). Swaps: Triceps Pressdown (Rope) or Close-Grip Assisted Dip."},
+        {"n": "Preacher Curl", "rest": 90, "reps": [12, 12], "top": 15, "note": "Only the bottom two-thirds of each rep, never resting at the top. Early sets 0–1 rep left, last set to failure.", "info": "Program version: Bottom-2/3 Constant Tension Preacher Curl. Swaps: Bottom-2/3 EZ-Bar Curl or Spider Curl."},
+        {"n": "Cable Triceps Kickback", "rest": 90, "reps": [12, 12], "top": 15, "note": "Early sets 0–1 rep left, last set to failure.", "info": "Swaps: Bench Dip or DB Triceps Kickback."},
+        {"n": "Standing Calf Raise Machine", "rest": 90, "reps": [12, 12, 12], "top": 15, "note": "After the last set: hold a calf stretch for 30 seconds. Early sets 0–1 rep left, last set to failure.", "info": "Program version: Standing Calf Raise. Swaps: Leg Press Calf Press or Donkey Calf Raise."} ]} ]}
   ];
   function buildPreset(p){
     return { name: p.name, days: p.days.map(d => ({ id: d.id, name: d.name, weekday: d.weekday, exercises: d.ex.map((x, i) => {
@@ -1851,6 +1930,9 @@ details.opening[open]>:not(summary){animation:rise .22s ease}
       const e = Object.assign(base, { id: x.id || base.id, name: x.n, reps: x.reps.slice(), rest: x.rest, main: !!x.main, bw: x.bw ?? base.bw, ss: false, group: String.fromCharCode(65 + i) });
       if (x.pyramid) e.pyramid = true;
       if (x.note) e.note = x.note;
+      if (x.top) e.top = x.top;
+      if (x.ss) e.ss = true;
+      if (x.info) e.purpose = (e.purpose ? e.purpose.replace(/\.?$/, ". ") : "") + x.info;
       return e;
     }) })) };
   }
@@ -3278,9 +3360,18 @@ details.opening[open]>:not(summary){animation:rise .22s ease}
     return { arr, allHit, top: ws.length ? Math.max(...ws) : 0 };
   }
   function suggest(ex){
-    const sg0 = suggestBase(ex);
+    const sg0 = reverseSets(ex, suggestBase(ex));
     if (!deloadActive()) return sg0;
     return Object.assign({}, sg0, { kind:"hold", text:`<b>Deload week:</b> half the sets at about 10% lighter. Stop 2–3 reps short of failure.` });
+  }
+  // heaviest set first, then more reps (e.g. 4, 6, 8): the suggestion is for set 1; later sets get the
+  // same effort at their rep count (Epley), rounded to the weight jump
+  function reverseSets(ex, sg){
+    const r = ex.reps || [];
+    if (ex.pyramid || ex.bw || r.length < 2 || !r.every((x, i) => !i || x > r[i - 1]) || !sg || !sg.weights) return sg;
+    const w0 = num(sg.weights[0]); if (!(w0 > 0)) return sg;
+    const step = ex.inc || 5, weights = r.map((x, i) => i ? Math.max(step, Math.round(w0 * (1 + r[0] / 30) / (1 + x / 30) / step) * step) : w0);
+    return Object.assign({}, sg, { weights, text: sg.text + ` Lighter sets after: ${weights.slice(1).join(", ")}.` });
   }
   // weight label: bodyweight moves log added weight (+) or machine/band assistance (−)
   // load your muscles actually move: bodyweight moves use your latest logged bodyweight ± added/assist weight (null if no bodyweight logged)

@@ -242,8 +242,8 @@ h1{font-family:var(--display);font-size:2rem;letter-spacing:.02em;margin:0;text-
 .pick .pr b{font-size:.86rem;color:var(--good);font-weight:600;font-variant-numeric:tabular-nums}
 .pick .pr b.g{color:var(--ink);font-weight:500}
 #edSwapView .pick[aria-pressed="true"]{box-shadow:inset 3px 0 0 var(--accent);padding-left:10px}
-.pickhead.prow{display:flex;align-items:center;justify-content:space-between;gap:8px;text-transform:none;letter-spacing:0;font-size:.82rem;padding:8px 2px;background:var(--surface);z-index:1}
-.pickhead.prow select{min-height:38px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink);font-size:.88rem;padding:0 8px}
+.pickhead.phrow{display:flex;align-items:center;justify-content:space-between;gap:8px;text-transform:none;letter-spacing:0;font-size:.82rem;padding:8px 2px;background:var(--surface);z-index:1}
+.pickhead.phrow select{min-height:38px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink);font-size:.88rem;padding:0 8px}
 #edSwapView .pickhead{padding-left:2px;padding-right:2px}
 #edSwapView .pickhead.sub2{background:transparent;position:static;padding-top:14px}
 details summary{cursor:pointer;font-size:.86rem;font-weight:600;color:var(--muted);padding:4px 0}
@@ -445,6 +445,10 @@ details.why{margin:4px 0;font-size:.84rem}details.why summary{cursor:pointer;col
 .effort .pseg button{min-height:42px}
 .effort button[data-e="easy"][aria-pressed="true"]{background:var(--good);color:#fff}
 .effort button[data-e="grind"][aria-pressed="true"]{background:var(--warn);color:#fff}
+
+.rotrow{display:grid;grid-template-columns:92px minmax(0,1fr);gap:8px;align-items:center;min-height:40px;border-top:1px solid var(--line);font-size:.9rem}
+.rotrow b{font-weight:600;color:var(--muted);font-size:.84rem}
+.rotrow.next span{color:var(--accent);font-weight:600}
 /* builder steps */
 .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 .steps button{min-height:44px;border:1px solid var(--line);background:var(--surface);border-radius:11px;font-size:.82rem;font-weight:600;color:var(--muted);display:flex;align-items:center;justify-content:center;gap:6px;padding:0 4px}
@@ -463,8 +467,8 @@ details.why{margin:4px 0;font-size:.84rem}details.why summary{cursor:pointer;col
 .lnk{border:0;background:transparent;color:var(--accent);font-weight:600;font-size:.86rem;min-height:40px;padding:0 4px}
 .plabel{font-size:.82rem;color:var(--muted);margin-top:6px}
 .plist{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:12px;padding:0 4px 0 12px}
-.prow{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line)}
-.prow:last-child{border-bottom:0}
+.rtrow{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line)}
+.rtrow:last-child{border-bottom:0}
 .pmain{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;border:0;background:transparent;min-height:58px;padding:8px 0;color:var(--ink)}
 .pmain b{font-weight:600;font-size:.95rem}
 .pmore{flex:none;width:44px;height:44px;border:0;border-radius:10px;background:transparent;color:var(--muted);font-size:1.2rem}
@@ -603,7 +607,7 @@ details.opening[open]>:not(summary){animation:rise .22s ease}
         <button id="btnCopy">Copy for Claude</button>
         <input type="file" id="fileIn" accept="application/json,.json" style="display:none">
       </div>
-      <p class="sub" id="appVer">App version v57</p>
+      <p class="sub" id="appVer">App version v58</p>
     </div>
   </section>
 </div>
@@ -840,6 +844,11 @@ details.opening[open]>:not(summary){animation:rise .22s ease}
     B("Inverse DB Zottman Curl","Biceps","Dumbbell","iso","biceps and forearms"),
     B("Cable Triceps Kickback","Triceps","Cable","small","triceps lockout"),
     B("Sissy Squat","Quads","Bodyweight","bw","quads in a deep stretch"),
+    B("Cross-Body Cable Y-Raise","Side Delts","Cable","small","side delts, raised up and out in a Y"),
+    B("Katana Triceps Extension","Triceps","Cable","iso","triceps long head in a stretch"),
+    B("Smith Machine Lunge","Quads","Smith machine","comp","quads and glutes, one leg at a time"),
+    B("Cable Skull Crusher","Triceps","Cable","iso","triceps with constant cable tension"),
+    B("Kneeling Overhead Cable Curl","Biceps","Cable","iso","biceps short head, arms overhead"),
     B("Pallof Press","Core","Cable","small","obliques, anti-rotation",{ reps:[12,12,12] })
   ];
   const MUSCLES = ["Chest","Back","Front Delts","Side Delts","Rear Delts","Biceps","Triceps","Quads","Hamstrings","Glutes","Adductors","Calves","Core"];
@@ -1267,7 +1276,7 @@ details.opening[open]>:not(summary){animation:rise .22s ease}
   }
   // what a date is planned as: {kind:'lift', dayId} | {kind:'rest'} | {kind:'skip', dayId} | {kind:'done', dayId}
   function slotFor(ds){
-    const o = plan.overrides[ds], w = wdOf(ds), base = plan.rest.includes(w) ? null : plan.assign[w];
+    const o = plan.overrides[ds], w = wdOf(ds), base = plan.rest.includes(w) ? null : isRot() ? rotDayFor(ds) : plan.assign[w];
     if (o === "rest") return { kind:"rest" };
     if (o === "skip") return { kind:"skip", dayId: base };
     if (o === "done") return { kind:"done", dayId: base };
@@ -1276,6 +1285,32 @@ details.opening[open]>:not(summary){animation:rise .22s ease}
     return base ? { kind:"lift", dayId:base } : { kind:"rest" };
   }
   const isLiftId = id => program.days.some(d => d.id === id);
+  // rotating programs (more workouts than fit in a week): workouts come up in order on your lifting days,
+  // whatever the weekday. A missed or skipped day doesn't skip a workout; the next lifting day picks it up.
+  const isRot = () => !!(program && program.rotate);
+  function rotLastBefore(ds){
+    let best = null;
+    sessions.forEach(s => { if (s.date < ds && (!plan.rotStart || s.date >= plan.rotStart) && isLiftId(s.dayId) && sessionHasWork(s) && (!best || s.date > best.date)) best = s; });
+    return best ? program.days.findIndex(d => d.id === best.dayId) : -1;
+  }
+  function rotDayFor(ds){
+    const N = program.days.length, t = today(), at = i => program.days[((i % N) + N) % N].id;
+    if (!N) return null;
+    const did = sessions.find(s => s.date === ds && isLiftId(s.dayId) && sessionHasWork(s));
+    if (did) return did.dayId;
+    if (ds < t) return at(rotLastBefore(ds) + 1);
+    let idx = rotLastBefore(t), d = t;
+    const tdone = sessions.find(s => s.date === t && isLiftId(s.dayId) && sessionHasWork(s));
+    if (tdone){ idx = program.days.findIndex(x => x.id === tdone.dayId); d = addDays(t, 1); }
+    for (let k = 0; k < 400; k++){
+      const o = plan.overrides[d], gym = !plan.rest.includes(wdOf(d)) && !o;
+      if (o && isLiftId(o)) idx = program.days.findIndex(x => x.id === o);
+      else if (gym) idx++;
+      if (d === ds) return gym || (o && isLiftId(o)) ? at(idx) : at(idx + 1);
+      d = addDays(d, 1);
+    }
+    return null;
+  }
   const liftSessionOn = ds => sessions.find(s => s.date === ds && isLiftId(s.dayId) && sessionHasWork(s)) || sessions.find(s => s.date === ds && s.dayId !== "rest" && s.dayId !== "flex" && s.dayId !== "run" && sessionHasWork(s));
   const flexCount = s => s && s.prep ? Object.keys(s.prep).filter(k => k.startsWith("flex:")).length : 0;
   const flexDone = s => flexCount(s) >= 6;
@@ -1408,6 +1443,7 @@ details.opening[open]>:not(summary){animation:rise .22s ease}
   /* ---------- missed workouts ---------- */
   function missedThisWeek(){
     const t = today(), ws = weekStart(t), out = [];
+    if (isRot()) return out; // rotation picks a missed workout up on the next lifting day
     for (let i = 0; i < 7; i++){
       const ds = addDays(ws, i); if (ds >= t) break;
       const slot = slotFor(ds);
@@ -1922,10 +1958,64 @@ details.opening[open]>:not(summary){animation:rise .22s ease}
         {"n": "Bar Tricep Pushdown", "rest": 90, "reps": [8, 8, 8], "note": "Last set: drop the weight about 25% right after failure and keep going. Early sets 0–1 rep left, last set to failure.", "info": "Program version: Triceps Pressdown (Bar). Swaps: Triceps Pressdown (Rope) or Close-Grip Assisted Dip."},
         {"n": "Preacher Curl", "rest": 90, "reps": [12, 12], "top": 15, "note": "Only the bottom two-thirds of each rep, never resting at the top. Early sets 0–1 rep left, last set to failure.", "info": "Program version: Bottom-2/3 Constant Tension Preacher Curl. Swaps: Bottom-2/3 EZ-Bar Curl or Spider Curl."},
         {"n": "Cable Triceps Kickback", "rest": 90, "reps": [12, 12], "top": 15, "note": "Early sets 0–1 rep left, last set to failure.", "info": "Swaps: Bench Dip or DB Triceps Kickback."},
-        {"n": "Standing Calf Raise Machine", "rest": 90, "reps": [12, 12, 12], "top": 15, "note": "After the last set: hold a calf stretch for 30 seconds. Early sets 0–1 rep left, last set to failure.", "info": "Program version: Standing Calf Raise. Swaps: Leg Press Calf Press or Donkey Calf Raise."} ]} ]}
+        {"n": "Standing Calf Raise Machine", "rest": 90, "reps": [12, 12, 12], "top": 15, "note": "After the last set: hold a calf stretch for 30 seconds. Early sets 0–1 rep left, last set to failure.", "info": "Program version: Standing Calf Raise. Swaps: Leg Press Calf Press or Donkey Calf Raise."} ]} ]},
+    { name: "Pure Bodybuilding: Push/Pull/Legs (Jeff Nippard)", rotate: true, days: [
+      { id:"pbppl_0", name:"Pull 1 (Lat Focused)", ex:[
+        {"n": "Cross-Body Lat Pull-Around", "rest": 150, "reps": [10, 10, 10], "top": 12, "note": "Last set: do every rep as a partial in the stretched half of the movement. Early sets about 1 rep left, last set to failure.", "info": "Swaps: Half-Kneeling 1-Arm Lat Pulldown or Neutral-Grip Pullup."},
+        {"n": "Romanian Deadlift", "rest": 210, "reps": [8, 8], "note": "Wide snatch grip. Early sets about 4 reps left, last set 3–4 reps left.", "info": "Program version: Snatch-Grip RDL. Swaps: DB RDL or Nordic Ham Curl."},
+        {"n": "Chest-Supported Machine Row", "rest": 150, "reps": [8, 8, 8], "top": 10, "note": "Last set: do every rep as a partial in the stretched half of the movement. Early sets about 1 rep left, last set to failure.", "info": "Swaps: Chest-Supported T-Bar Row or Helms Row."},
+        {"n": "Straight-Arm Pulldown", "rest": 90, "reps": [12, 12, 12], "top": 15, "note": "Straight bar, leaning forward (the \"lat prayer\"). Last set: do every rep as a partial in the stretched half of the movement. Early sets 0–1 rep left, last set to failure.", "info": "Program version: Straight-Bar Lat Prayer. Swaps: Machine Lat Pullover or DB Lat Pullover."},
+        {"n": "Hammer Preacher Curl", "rest": 90, "reps": [10, 10, 10], "top": 12, "note": "Early sets 0–1 rep left, last set to failure.", "info": "Swaps: Fat-Grip Preacher Curl or Hammer Curl."},
+        {"n": "Face Pull", "rest": 90, "reps": [10, 10, 10], "top": 12, "note": "Lying on your back with a rope; pause at the squeeze. Early sets 0–1 rep left, last set to failure.", "info": "Program version: Lying Paused Rope Face Pull. Swaps: Rope Face Pull or Bent-Over Reverse DB Flye."} ]},
+      { id:"pbppl_1", name:"Push 1", ex:[
+        {"n": "Cable Lateral Raise", "rest": 90, "reps": [10, 10, 10], "top": 12, "note": "Ankle cuff on the wrist, cable running behind your back. Last set: myo-reps. After the first set to failure, rest a few breaths, then do mini-sets of 3–5 reps. Early sets 0–1 rep left, last set to failure.", "info": "Program version: Cuffed Behind-The-Back Lateral Raise. Swaps: Cross-Body Cable Y-Raise or DB Lateral Raise."},
+        {"n": "Smith Machine Incline Press", "rest": 150, "reps": [8, 8, 8, 8], "top": 10, "note": "Low incline, about 15°. After the last set: hold a chest stretch for 30 seconds. Early sets 1–2 reps left, last set 0–1 rep left.", "info": "Program version: Low Incline Smith Machine Press. Swaps: Low Incline Machine Press or Low Incline DB Press."},
+        {"n": "Pec Deck Fly", "rest": 90, "reps": [12, 12, 12], "top": 15, "note": "Every set: alternate a full rep with a half rep in the stretched half. Early sets 1–2 reps left, last set to failure.", "info": "Program version: Pec Deck (w/ Integrated Partials). Swaps: Bent-Over Cable Pec Flye (w/ Integrated Partials) or DB Flye (w/ Integrated Partials)."},
+        {"n": "Seated Cable Overhead Tricep Extension", "rest": 90, "reps": [8, 8, 8], "note": "Use a straight bar. Last set: drop the weight about 25% right after failure and keep going. Early sets 0–1 rep left, last set to failure.", "info": "Program version: Overhead Cable Triceps Extension (Bar). Swaps: Overhead Cable Triceps Extension (Rope) or DB Skull Crusher."},
+        {"n": "Bar Tricep Pushdown", "rest": 90, "reps": [8, 8], "top": 10, "note": "Last set: drop the weight about 25% right after failure and keep going. Early sets 0–1 rep left, last set to failure.", "info": "Program version: Triceps Pressdown (Bar). Swaps: Triceps Pressdown (Rope) or Close-Grip Assisted Dip."},
+        {"n": "Cable Crunch", "rest": 90, "reps": [10, 10, 10], "top": 12, "note": "Last set: myo-reps. After the first set to failure, rest a few breaths, then do mini-sets of 3–5 reps. Early sets 0–1 rep left, last set to failure.", "info": "Swaps: Machine Crunch or Plate-Weighted Crunch."} ]},
+      { id:"pbppl_2", name:"Legs 1", ex:[
+        {"n": "Seated Leg Curl", "rest": 150, "reps": [8, 8, 8], "top": 10, "note": "Early sets about 1 rep left, last set to failure.", "info": "Swaps: Lying Leg Curl or Nordic Ham Curl."},
+        {"n": "Hip Adduction Machine", "rest": 90, "reps": [10, 10, 10], "top": 12, "note": "Early sets about 1 rep left, last set to failure.", "info": "Program version: Machine Hip Adduction. Swaps: Cable Hip Adduction or Copenhagen Hip Adduction."},
+        {"n": "Hack Squat", "rest": 240, "reps": [4, 6, 8], "note": "Heaviest set first: 4 reps, then lighter for 6 and 8. All sets about 1 rep left.", "info": "Swaps: Machine Squat or Front Squat."},
+        {"n": "Leg Extension", "rest": 90, "reps": [10, 10, 10], "top": 12, "note": "Last set: do every rep as a partial in the stretched half of the movement. Early sets about 1 rep left, last set to failure.", "info": "Swaps: DB Step-Up or Reverse Nordic."},
+        {"n": "Calf Raise on Leg Press", "rest": 90, "reps": [12, 12, 12], "top": 15, "note": "After the last set: hold a calf stretch for 30 seconds. Early sets 0–1 rep left, last set to failure.", "info": "Program version: Leg Press Calf Press. Swaps: Donkey Calf Raise or Seated Calf Raise."} ]},
+      { id:"pbppl_3", name:"Arms & Weak Points 1", ex:[
+        {"n": "Bayesian Cable Curl", "rest": 90, "reps": [10, 10, 10], "top": 12, "note": "This day also has 1–2 exercises for a weak point you pick (3 sets, plus 2 optional, 8–12 reps). Add them with + Add exercise. Last set: do every rep as a partial in the stretched half of the movement. Early sets 0–1 rep left, last set to failure.", "info": "Swaps: DB Incline Curl or DB Scott Curl."},
+        {"n": "Dumbbell Overhead Tricep Extension", "rest": 90, "reps": [10, 10, 10], "note": "Seated, one dumbbell in both hands. Early sets 0–1 rep left, last set to failure.", "info": "Program version: Seated DB French Press. Swaps: EZ-bar Skull Crusher or DB Skull Crusher."},
+        {"n": "Preacher Curl", "rest": 90, "reps": [12, 12], "top": 15, "note": "Only the bottom two-thirds of each rep, never resting at the top. Early sets 0–1 rep left, last set to failure.", "info": "Program version: Bottom-2/3 Constant Tension Preacher Curl. Swaps: Bottom-2/3 EZ-Bar Curl or Spider Curl."},
+        {"n": "Cable Triceps Kickback", "rest": 90, "reps": [12, 12], "top": 15, "note": "Early sets 0–1 rep left, last set to failure.", "info": "Swaps: Bench Dip or DB Triceps Kickback."},
+        {"n": "Roman Chair Leg Raise", "rest": 90, "reps": [10, 10, 10], "top": 20, "note": "Early sets 0–1 rep left, last set to failure.", "info": "Swaps: Hanging Leg Raise or Reverse Crunch."} ]},
+      { id:"pbppl_4", name:"Pull 2 (Mid-Back Focused)", ex:[
+        {"n": "Seated Cable Row", "rest": 90, "reps": [10, 10, 10], "top": 12, "note": "Overhand grip, full stretch forward. Early sets about 1 rep left, last set to failure.", "info": "Program version: Super-ROM Overhand Cable Row. Swaps: Overhand Machine Row or Arm-Out Single-Arm DB Row."},
+        {"n": "Back Extension", "rest": 150, "reps": [10, 10], "top": 20, "note": "45° bench, arms extended in front. Early sets about 1 rep left, last set 0–1 rep left.", "info": "Program version: Arms-Extended 45° Hyperextension. Swaps: Prisoner 45° Hyperextension or Good Morning (Light Weight)."},
+        {"n": "Lat Pulldown", "rest": 150, "reps": [10, 10, 10], "top": 12, "note": "Lean back slightly and pull to the upper chest. Last set: drop the weight about 25% right after failure and keep going. Early sets about 1 rep left, last set to failure.", "info": "Program version: Lean-Back Lat Pulldown. Swaps: Lean-Back Machine Pulldown or Medium-Grip Pull Up."},
+        {"n": "Inverse DB Zottman Curl", "rest": 90, "reps": [10, 10, 10], "top": 12, "note": "Early sets 0–1 rep left, last set to failure.", "info": "Swaps: Slow-Eccentric DB Curl or Hammer Curl."},
+        {"n": "Cable Rear Delt Fly", "rest": 90, "reps": [12, 12, 12], "note": "Every set: about 5 reps, then 4 in an easier position, then 3 or more in the easiest one. Early sets 0–1 rep left, last set to failure.", "info": "Program version: Cable Reverse Flye (Mechanical Dropset). Swaps: Reverse Pec Deck or Bent-Over Reverse DB Flye."},
+        {"n": "Cable Paused Shrug-In", "rest": 90, "reps": [10, 10, 10], "top": 12, "note": "Early sets 0–1 rep left, last set to failure.", "info": "Swaps: Machine Shrug or DB Shrug."} ]},
+      { id:"pbppl_5", name:"Push 2", ex:[
+        {"n": "Seated Machine Shoulder Press", "rest": 90, "reps": [10, 10, 10], "top": 12, "note": "Last set: drop the weight about 25% right after failure and keep going. Early sets about 1 rep left, last set to failure.", "info": "Program version: Machine Shoulder Press. Swaps: Cable Shoulder Press or Seated DB Shoulder Press."},
+        {"n": "Cross-Body Cable Y-Raise", "rest": 150, "reps": [10, 10, 10], "top": 12, "note": "Early sets about 1 rep left, last set to failure.", "info": "Swaps: Machine Lateral Raise or DB Lateral Raise."},
+        {"n": "Assisted Dip", "rest": 150, "reps": [8, 8, 8], "top": 10, "note": "Pause at the bottom of each rep. Early sets 1–2 reps left, last set to failure.", "info": "Program version: Paused Assisted Dip. Swaps: Decline Machine Chest Press or Decline Barbell Press."},
+        {"n": "Dumbbell Fly", "rest": 150, "reps": [15, 15], "top": 20, "note": "Low incline bench. Last set: do every rep as a partial in the stretched half of the movement. Early sets about 1 rep left, last set to failure.", "info": "Program version: Low-Incline Dumbbell Flye. Swaps: Low-To-High Cable Crossover or Pec Deck."},
+        {"n": "Katana Triceps Extension", "rest": 150, "reps": [10, 10, 10], "top": 12, "note": "Early sets 0–1 rep left, last set to failure.", "info": "Swaps: Overhead Cable Triceps Extension (Rope) or DB French Press."},
+        {"n": "Ab Wheel Rollout", "rest": 90, "reps": [10, 10, 10], "top": 20, "note": "Early sets about 1 rep left, last set 0–1 rep left.", "info": "Swaps: Swiss Ball Rollout or LLPT Plank."} ]},
+      { id:"pbppl_6", name:"Legs 2", ex:[
+        {"n": "Prone Machine Hamstring Curl", "rest": 90, "reps": [8, 8, 8], "top": 10, "note": "Lying leg curl. Last set: do every rep as a partial in the stretched half of the movement. Early sets about 1 rep left, last set to failure.", "info": "Program version: Lying Leg Curl. Swaps: Seated Leg Curl or Nordic Ham Curl."},
+        {"n": "Leg Press", "rest": 90, "reps": [8, 8, 8], "note": "All sets 1–2 reps left.", "info": "Swaps: Belt Squat or High-Bar Back Squat."},
+        {"n": "Smith Machine Lunge", "rest": 210, "reps": [8, 8], "note": "Early sets 1–2 reps left, last set 0–1 rep left.", "info": "Swaps: Barbell Lunge or DB Step Up."},
+        {"n": "Hip Adduction Machine", "rest": 0, "reps": [10, 10, 10], "top": 12, "note": "Early sets 0–1 rep left, last set to failure.", "info": "Program version: Machine Hip Adduction. Swaps: Cable Hip Adduction or Copenhagen Hip Adduction.", "ss": true},
+        {"n": "Sissy Squat", "rest": 45, "reps": [10, 10, 10], "top": 12, "note": "All sets 2–3 reps left.", "info": "Swaps: Leg Extension or Goblet Squat."},
+        {"n": "Standing Calf Raise Machine", "rest": 90, "reps": [10, 10, 10], "top": 12, "note": "After the last set: hold a calf stretch for 30 seconds. Early sets 0–1 rep left, last set to failure.", "info": "Program version: Standing Calf Raise. Swaps: Leg Press Calf Press or Donkey Calf Raise."} ]},
+      { id:"pbppl_7", name:"Arms & Weak Points 2", ex:[
+        {"n": "Cable Skull Crusher", "rest": 90, "reps": [10, 10, 10], "top": 12, "note": "This day also has 1–2 exercises for a weak point you pick (3 sets, plus 2 optional, 8–12 reps). Add them with + Add exercise. Early sets 1–2 reps left, last set to failure.", "info": "Swaps: EZ-Bar Skull Crusher or DB Skull Crusher."},
+        {"n": "Kneeling Overhead Cable Curl", "rest": 90, "reps": [10, 10, 10], "top": 12, "note": "Early sets 0–1 rep left, last set to failure.", "info": "Swaps: Overhead Cable Curl or Spider Curl."},
+        {"n": "Rope Tricep Pushdown", "rest": 90, "reps": [12, 12], "top": 15, "note": "Long rope or two ropes; spread the ends apart at the bottom. Early sets 0–1 rep left, last set to failure.", "info": "Program version: Triceps Diverging Pressdown (Long Rope or 2 Ropes). Swaps: Cable Triceps Kickback or DB Triceps Kickback."},
+        {"n": "Incline Dumbbell Curl", "rest": 90, "reps": [12, 12], "top": 15, "note": "Early sets 0–1 rep left, last set to failure.", "info": "Program version: Incline DB Stretch Curl. Swaps: DB Incline Curl or Bayesian Cable Curl."},
+        {"n": "Cable Crunch", "rest": 90, "reps": [10, 10, 10], "top": 12, "note": "Early sets 0–1 rep left, last set to failure.", "info": "Swaps: Machine Crunch or Plate-Weighted Crunch."} ]} ]}
   ];
   function buildPreset(p){
-    return { name: p.name, days: p.days.map(d => ({ id: d.id, name: d.name, weekday: d.weekday, exercises: d.ex.map((x, i) => {
+    return { name: p.name, ...(p.rotate ? { rotate: true } : {}), days: p.days.map(d => ({ id: d.id, name: d.name, ...(Number.isInteger(d.weekday) ? { weekday: d.weekday } : {}), exercises: d.ex.map((x, i) => {
       const base = exFromTemplate({ name: x.n, sets: x.reps.length, reps: x.reps[0] });
       const e = Object.assign(base, { id: x.id || base.id, name: x.n, reps: x.reps.slice(), rest: x.rest, main: !!x.main, bw: x.bw ?? base.bw, ss: false, group: String.fromCharCode(65 + i) });
       if (x.pyramid) e.pyramid = true;
@@ -1945,9 +2035,12 @@ details.opening[open]>:not(summary){animation:rise .22s ease}
   function adoptProgram(next, name, sched){
     stashCurrent();
     program = clone(next); program.name = program.name || name;
+    if (program.rotate){ touchPlan(); plan.assign = {}; if (sched) plan.rest = clone(sched.rest); plan.rotStart = today(); }
+    else {
     const s = sched || weekdaySchedule(program);
     if (s){ touchPlan(); plan.assign = clone(s.assign); plan.rest = clone(s.rest); }
     else { plan.assign = {}; rearrange(); }
+    }
     Object.keys(plan.overrides).forEach(k => { if (k >= today()) delete plan.overrides[k]; });
     dayId = null; writeStore(); selectDate(today()); renderPlan(); toast(`Switched to ${name}`);
   }
@@ -2007,10 +2100,13 @@ details.opening[open]>:not(summary){animation:rise .22s ease}
     const carry = [...ids].filter(id => known.has(id)).length;
     const N = prog.days.length;
     // starting days: the saved schedule, the program's own weekdays, or your current open days
+    const rot = !!prog.rotate;
     let picked = new Set(daysOf(prog, savedAssign && Object.keys(savedAssign).length ? savedAssign : null));
-    if (picked.size !== N){ picked = new Set(WEEK_ORDER.filter(w => !plan.rest.includes(w)).slice(0, N)); }
-    if (picked.size < N) WEEK_ORDER.forEach(w => { if (picked.size < N) picked.add(w); });
+    if (rot) picked = new Set(WEEK_ORDER.filter(w => !plan.rest.includes(w)));
+    else if (picked.size !== N){ picked = new Set(WEEK_ORDER.filter(w => !plan.rest.includes(w)).slice(0, N)); }
+    if (!rot && picked.size < N) WEEK_ORDER.forEach(w => { if (picked.size < N) picked.add(w); });
     const schedule = () => {
+      if (rot) return { assign: {}, rest: WEEK_ORDER.filter(w => !picked.has(w)) };
       const order = WEEK_ORDER.filter(w => picked.has(w)), assign = {};
       prog.days.forEach((d, k) => { if (order[k] != null) assign[order[k]] = d.id; });
       return { assign, rest: WEEK_ORDER.filter(w => !picked.has(w)) };
@@ -2020,9 +2116,21 @@ details.opening[open]>:not(summary){animation:rise .22s ease}
     const close = () => closeSheet(sh, true);
     sh.addEventListener("click", e => { if (e.target === sh) close(); });
     const draw = () => {
-      const sc = schedule(), short = N - picked.size;
-      let rep = null; const keep = program; program = prog; try { rep = recoveryReport(sc.assign); } catch (e) {} finally { program = keep; }
+      const sc = schedule(), short = rot ? (picked.size ? 0 : 1) : N - picked.size;
+      let rep = null; const keep = program; program = prog; try { if (!rot) rep = recoveryReport(sc.assign); } catch (e) {} finally { program = keep; }
       const bad = rep && rep.lines.find(l => !l.ok && !l.soft);
+      const exRows = d => d.exercises.map(e => { const r = e.reps || [], same = r.every(x => x === r[0]); return `<div class="pvex"><span>${esc(e.name)}${e.main ? " · main" : ""}${e.ss ? " · superset" : ""}</span><span>${e.pyramid ? r[0] + "→" + r[r.length - 1] : same ? r.length + "×" + r[0] : r.join("/")}</span></div>`; }).join("");
+      if (rot){
+        const k = picked.size, wk = k ? Math.round(N / k * 10) / 10 : 0;
+        f.innerHTML = `<h3>${esc(prog.name)}</h3><p class="sub">${exCount(prog)} exercises · ${N} workouts that rotate</p>` +
+          `<div class="hh2"><b>Your lifting days</b><span class="sub">${k} a week</span></div>` +
+          `<div class="dpick">${WEEK_ORDER.map(w => `<button type="button" data-w="${w}" class="${picked.has(w) ? "on" : ""}" aria-pressed="${picked.has(w)}">${WD[w]}</button>`).join("")}</div>` +
+          `<p class="sub">The ${N} workouts come up in order on these days, whatever the weekday${k ? `, so one full round takes about ${wk} weeks` : ""}. Miss a day and the next lifting day picks up where you left off.</p>` +
+          `<div class="hh2"><b>Order</b></div><div>${prog.days.map((d, i) => `<details class="dprow"><summary><b class="pwd">${i + 1}</b><span class="nm">${esc(d.name)}</span><span class="r">~${dayMinutes(d.exercises)} min</span></summary>${exRows(d)}</details>`).join("")}</div>` +
+          (short > 0 ? `<p class="sub">Pick at least one lifting day.</p>` : "") +
+          `<p class="sub">Tap a workout to see its exercises. ${carry ? `Your history carries over for the ${carry} exercise${carry === 1 ? "" : "s"} you already log.` : "These exercises start fresh."} Your current program stays saved.</p>` +
+          `<div class="pbr"><button type="button" class="btn2 pvclose">Close</button><button type="button" class="btnp pvgo">Switch with these days</button></div>`;
+      } else
       f.innerHTML = `<h3>${esc(prog.name)}</h3><p class="sub">${exCount(prog)} exercises · ${N} workout${N === 1 ? "" : "s"} a week</p>` +
         `<div class="hh2"><b>Your lifting days</b><span class="sub">${Math.min(picked.size, N)} of ${N} picked${picked.size > N ? ` + ${picked.size - N} spare` : ""}</span></div>` +
         `<div class="dpick">${WEEK_ORDER.map(w => `<button type="button" data-w="${w}" class="${picked.has(w) ? "on" : ""}" aria-pressed="${picked.has(w)}">${WD[w]}</button>`).join("")}</div>` +
@@ -2057,7 +2165,20 @@ details.opening[open]>:not(summary){animation:rise .22s ease}
           return e;
         }) };
     });
-    return { name: p.name || "Imported program", days };
+    return { name: p.name || "Imported program", ...(p.rotate ? { rotate: true } : {}), days };
+  }
+  // rotating program: the next two weeks of lifting days, and the order
+  function renderRotation(el){
+    const as = document.createElement("div"); as.className = "panel";
+    const t = today(), up = [];
+    for (let k = 0, d = t; k < 21 && up.length < 8; k++, d = addDays(d, 1)){ const sl = slotFor(d); if (sl.kind === "lift") up.push([d, sl.dayId]); }
+    const nextId = up.length ? up[0][1] : null;
+    as.innerHTML = `<div class="hh2"><b>${esc(program.name || "Your program")}</b><span class="sub">rotates in order</span></div>
+      <div class="hh2"><b>Coming up</b></div>
+      ${up.map(([d, id]) => { const x = dayById(id); return `<div class="rotrow"><b>${esc(fmtDate(d).replace(/^(\w+), /, "$1 "))}</b><span>${esc(x ? x.name : "")}</span></div>`; }).join("") || `<p class="sub">Free up a rest day to schedule lifting.</p>`}
+      <details class="fold2"><summary>Full order (${program.days.length} workouts)</summary><div class="foldin">${program.days.map((x, i) => `<div class="rotrow${x.id === nextId ? " next" : ""}"><b>${i + 1}</b><span>${esc(x.name)}${x.id === nextId ? " · next" : ""}</span></div>`).join("")}</div></details>
+      <p class="sub">Missed a day? Nothing to fix: the next lifting day picks up where you left off.</p>`;
+    el.appendChild(as);
   }
   function renderPlan(){
     const el = $("view-plan"); el.innerHTML = "";
@@ -2076,6 +2197,7 @@ details.opening[open]>:not(summary){animation:rise .22s ease}
       b.onclick = () => {
         touchPlan();
         if (on) plan.rest = plan.rest.filter(x => x !== w); // freed day becomes a spare run + flexibility day; nothing else moves
+        else if (isRot()) plan.rest.push(w);
         else {
           plan.rest.push(w);
           const id = plan.assign[w]; delete plan.assign[w];
@@ -2088,9 +2210,11 @@ details.opening[open]>:not(summary){animation:rise .22s ease}
       rp.appendChild(b);
     });
     const open = 7 - plan.rest.length;
+    if (isRot()) rd.querySelector("p").textContent = `${open} lifting day${open === 1 ? "" : "s"} a week. Your ${program.days.length} workouts rotate through them in order.`; else
     rd.querySelector("p").textContent = `${open} open days for ${program.days.length} workouts.` + (open > program.days.length ? ` ${open - program.days.length === 1 ? "The spare day becomes" : "Spare days become"} run + flexibility.` : "");
     el.appendChild(rd);
 
+    if (isRot()) renderRotation(el); else {
     // assignments
     const as = document.createElement("div"); as.className = "panel";
     as.innerHTML = `<div class="hh2"><b>${esc(program.name || "Your program")}</b><span class="sub">tap any day to move a workout there</span></div>`;
@@ -2164,6 +2288,7 @@ details.opening[open]>:not(summary){animation:rise .22s ease}
     ar.onclick = () => { plan.assign = {}; rearrange(); writeStore(); renderPlan(); renderStrip(); toast("Arranged for recovery"); };
     as.appendChild(ar);
     el.appendChild(as);
+    }
     const brow = document.createElement("div"); brow.className = "btnrow";
     const eb = document.createElement("button"); eb.type = "button"; eb.className = "btnp"; eb.textContent = "Edit routine";
     eb.onclick = () => startEdit();
@@ -2174,6 +2299,7 @@ details.opening[open]>:not(summary){animation:rise .22s ease}
     el.appendChild(brow);
 
     // recovery check
+    if (!isRot()){
     const rc = document.createElement("details"); rc.className = "panel fold";
     const rep = recoveryReport(Object.fromEntries(Object.entries(plan.assign).filter(([w]) => !plan.rest.includes(+w))));
     const spare = WEEK_ORDER.filter(w => !plan.rest.includes(w) && !plan.assign[w]).length;
@@ -2183,6 +2309,7 @@ details.opening[open]>:not(summary){animation:rise .22s ease}
     rc.innerHTML = `<summary><b>Recovery check</b><span class="sub ${rep.conflicts ? "warnc" : "okc"}">${rep.conflicts ? rep.conflicts + " back-to-back" : "all spaced well"}</span></summary><p class="sub">48 h+ between hard sessions, helper muscles included.</p>` +
       rep.lines.concat([flexLine]).map(l => `<div class="rline"><span class="${l.ok ? "okc" : "warnc"}">${l.ok ? "✓" : "!"}</span><span>${esc(l.text)}</span></div>`).join("");
     el.appendChild(rc);
+    }
 
     // deload timing
     const D = deloadInfo();
@@ -2203,11 +2330,11 @@ details.opening[open]>:not(summary){animation:rise .22s ease}
     const shortD = ds => fmtDate(ds).replace(/^\w+, /, "");
     pg.innerHTML = `<div class="hh2"><b>Programs</b></div>` +
       (plan.trial ? `<p class="sub">New routine: week ${Math.floor((Date.parse(today()) - Date.parse(plan.trial.start)) / (7*86400000)) + 1}; review after the deload week.</p>` : "") +
-      `<div class="prog cur"><div class="pt"><b>${esc(program.name || "Your program")}</b><span class="tag">Current</span></div>${dayStrip(new Set(Object.keys(plan.assign).filter(w => !plan.rest.includes(+w)).map(Number)))}
+      `<div class="prog cur"><div class="pt"><b>${esc(program.name || "Your program")}</b><span class="tag">Current</span></div>${dayStrip(new Set(isRot() ? WEEK_ORDER.filter(w => !plan.rest.includes(w)) : Object.keys(plan.assign).filter(w => !plan.rest.includes(+w)).map(Number)))}
         <div class="pbr"><button type="button" class="btnp" data-a="edit">Edit routine</button><button type="button" class="btn2" data-a="rename">Rename</button></div>
         ${vers.length ? `<div class="vline"><span class="sub">Last edited ${esc(shortD(vers[vers.length - 1].at))}</span><button type="button" class="lnk" data-a="vers">Earlier versions (${vers.length})</button></div>` : ""}</div>` +
-      (plan.saved.length ? `<div class="plabel">Your other routines</div><div class="plist">${plan.saved.map((sp, i) => `<div class="prow"><button type="button" class="pmain" data-i="${i}"><b>${esc(sp.name)}</b><span class="sub">${exCount(sp.program)} exercises${sp.savedAt ? ` · ${sp.assign ? "used until" : "added"} ${esc(shortD(sp.savedAt))}` : ""}</span></button><button type="button" class="pmore" data-m="${i}" aria-label="More for ${esc(sp.name)}">⋯</button></div>`).join("")}</div>` : "") +
-      (presets.length ? `<details class="fold2 tmpl"><summary>Starting templates <span class="sub">· ${presets.length}</span></summary><div class="plist">${presets.map((p, i) => { const prog = buildPreset(p); return `<div class="prow"><button type="button" class="pmain" data-t="${i}"><b>${esc(p.name)}</b><span class="sub">${exCount(prog)} exercises · ${prog.days.length} days</span></button></div>`; }).join("")}</div></details>` : "") +
+      (plan.saved.length ? `<div class="plabel">Your other routines</div><div class="plist">${plan.saved.map((sp, i) => `<div class="rtrow"><button type="button" class="pmain" data-i="${i}"><b>${esc(sp.name)}</b><span class="sub">${exCount(sp.program)} exercises${sp.savedAt ? ` · ${sp.assign ? "used until" : "added"} ${esc(shortD(sp.savedAt))}` : ""}</span></button><button type="button" class="pmore" data-m="${i}" aria-label="More for ${esc(sp.name)}">⋯</button></div>`).join("")}</div>` : "") +
+      (presets.length ? `<details class="fold2 tmpl"><summary>Starting templates <span class="sub">· ${presets.length}</span></summary><div class="plist">${presets.map((p, i) => { const prog = buildPreset(p); return `<div class="rtrow"><button type="button" class="pmain" data-t="${i}"><b>${esc(p.name)}</b><span class="sub">${exCount(prog)} exercises · ${prog.days.length} days</span></button></div>`; }).join("")}</div></details>` : "") +
       `<button type="button" class="addrow" data-a="file">+ Add program from file</button>`;
     const fi = document.createElement("input"); fi.type = "file"; fi.accept = "application/json,.json"; fi.style.display = "none";
     fi.onchange = async () => {
@@ -3752,7 +3879,7 @@ details.opening[open]>:not(summary){animation:rise .22s ease}
         sims.forEach((s, j) => { html += row(s.b, `data-sim="${j}"`); });
       }
     }
-    if (!searching) html += `<div class="pickhead prow"><span>All exercises</span><select id="edMuscle" aria-label="Show muscle">${["All"].concat(MUSCLES).map(m => `<option value="${esc(m)}"${m === chip ? " selected" : ""}>${m === "All" ? "All muscles" : esc(m)}</option>`).join("")}</select></div>`;
+    if (!searching) html += `<div class="pickhead phrow"><span>All exercises</span><select id="edMuscle" aria-label="Show muscle">${["All"].concat(MUSCLES).map(m => `<option value="${esc(m)}"${m === chip ? " selected" : ""}>${m === "All" ? "All muscles" : esc(m)}</option>`).join("")}</select></div>`;
     let lastMuscle = null;
     const shown = items.slice(0, 80);
     shown.forEach((b, i) => {
